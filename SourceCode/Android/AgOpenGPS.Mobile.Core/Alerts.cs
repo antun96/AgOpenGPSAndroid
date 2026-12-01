@@ -21,6 +21,8 @@ namespace AgOpenGPS.Mobile.Core
         OffLine,
         /// <summary>Close to the headland line, coming from the main part of the field.</summary>
         HeadlandAhead,
+        /// <summary>Approaching a field marker (stone, wet spot...). Checked by <see cref="MarkerWatch"/>.</summary>
+        MarkerAhead,
     }
 
     /// <summary>What the alert checks look at, sampled a few times a second.</summary>
@@ -48,7 +50,7 @@ namespace AgOpenGPS.Mobile.Core
         public readonly HashSet<AlertKind> Enabled = new HashSet<AlertKind>
         {
             AlertKind.FieldEdge, AlertKind.LeftField, AlertKind.RtkLost, AlertKind.RtkBack,
-            AlertKind.CorrectionsStopped, AlertKind.LinkLost, AlertKind.HeadlandAhead,
+            AlertKind.CorrectionsStopped, AlertKind.LinkLost, AlertKind.HeadlandAhead, AlertKind.MarkerAhead,
         };
         public double EdgeWarningMeters = 5.0;
         public double OffLineMeters = 0.20;

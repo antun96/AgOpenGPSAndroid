@@ -63,6 +63,22 @@ namespace AgOpenGPS.Droid
 
         private static readonly Dictionary<string, string> Hr = new Dictionary<string, string>
         {
+            // ---------------------------------------------------------------- markers, time to finish
+            ["Stone"] = "Kamen",
+            ["Wet spot"] = "Mokro mjesto",
+            ["Pole"] = "Stup",
+            ["Drain"] = "Drenaža",
+            ["Other"] = "Ostalo",
+            ["Marker ahead"] = "Oznaka ispred",
+            ["Field marker ahead (stone, wet spot...)"] = "Oznaka na parceli ispred (kamen, mokro mjesto...)",
+            ["{0} ahead, {1:0} m"] = "{0} ispred, {1:0} m",
+            ["About {0} to finish"] = "Još otprilike {0} do kraja",
+            ["Mark a spot"] = "Označi mjesto",
+            ["Mark this spot as"] = "Označi ovo mjesto kao",
+            ["{0} marked. Tap it on the map to add a note or delete it."] = "{0} označeno. Dodirnite oznaku na karti za bilješku ili brisanje.",
+            ["Note (e.g. big stone, keep 2 m away)"] = "Bilješka (npr. velik kamen, držati 2 m razmaka)",
+            ["Marked {0}"] = "Označeno {0}",
+            ["Field marker"] = "Oznaka na parceli",
             // ---------------------------------------------------------------- implements
             ["+ New implement"] = "+ Novi priključak",
             ["Edit this one"] = "Uredi ovaj",

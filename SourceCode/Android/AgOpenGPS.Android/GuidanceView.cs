@@ -40,6 +40,41 @@ namespace AgOpenGPS.Droid
         private readonly Paint _scaleText = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#CFD8DC") };
         private readonly Paint _attribution = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#CFD8DC"), TextAlign = Paint.Align.Right };
 
+        /// <summary>Field markers to show (stones, wet spots...), or null.</summary>
+        public IReadOnlyList<AgOpenGPS.Mobile.Core.FieldMarker> Markers { get; set; }
+        /// <summary>A marker was tapped on the map.</summary>
+        public event Action<AgOpenGPS.Mobile.Core.FieldMarker> MarkerTapped;
+        private readonly List<(AgOpenGPS.Mobile.Core.FieldMarker Marker, float X, float Y)> _markerSpots = new List<(AgOpenGPS.Mobile.Core.FieldMarker, float, float)>();
+        private readonly Paint _markerText = new Paint(PaintFlags.AntiAlias) { Color = Color.White, TextAlign = Paint.Align.Center, FakeBoldText = true };
+        private readonly Paint _markerEdge = new Paint(PaintFlags.AntiAlias) { Color = Color.White };
+
+        private static string MarkerColour(AgOpenGPS.Mobile.Core.MarkerKind k)
+        {
+            switch (k)
+            {
+                case AgOpenGPS.Mobile.Core.MarkerKind.Stone: return "#8D6E63";
+                case AgOpenGPS.Mobile.Core.MarkerKind.WetSpot: return "#1E88E5";
+                case AgOpenGPS.Mobile.Core.MarkerKind.Pole: return "#E53935";
+                case AgOpenGPS.Mobile.Core.MarkerKind.Drain: return "#00897B";
+                default: return "#8E24AA";
+            }
+        }
+
+        /// <summary>A tap on the map: the marker under the finger (within 32 dp), if any.</summary>
+        private bool TapAt(float x, float y)
+        {
+            float best = 32 * _density;
+            AgOpenGPS.Mobile.Core.FieldMarker hit = null;
+            foreach (var (m, mx, my) in _markerSpots)
+            {
+                float d = (float)Math.Sqrt((mx - x) * (mx - x) + (my - y) * (my - y));
+                if (d < best) { best = d; hit = m; }
+            }
+            if (hit == null) return false;
+            MarkerTapped?.Invoke(hit);
+            return true;
+        }
+
         /// <summary>Draw the worked area (Settings).</summary>
         public bool ShowCoverage { get; set; } = true;
         private readonly Dictionary<long, (int Version, Bitmap Bitmap)> _tileCache = new Dictionary<long, (int, Bitmap)>();
@@ -321,6 +356,8 @@ namespace AgOpenGPS.Droid
                 _v.Pan(e2.GetX(), e2.GetY(), distanceX, distanceY);
                 return true;
             }
+            public override bool OnSingleTapConfirmed(MotionEvent e) => _v.TapAt(e.GetX(), e.GetY());
+
             public override bool OnDoubleTap(MotionEvent e)
             {
                 _v.ZoomBy(2);
@@ -502,6 +539,31 @@ namespace AgOpenGPS.Droid
             }
 
             canvas.Restore(); // end of the tilted drawing
+
+            // Field markers: round pins with a letter, drawn upright also on a tilted map.
+            _markerSpots.Clear();
+            IReadOnlyList<AgOpenGPS.Mobile.Core.FieldMarker> markers = Markers;
+            if (markers != null && markers.Count > 0)
+            {
+                float r = 11 * _density;
+                _markerText.TextSize = 12 * _density;
+                foreach (AgOpenGPS.Mobile.Core.FieldMarker m in markers)
+                {
+                    ToScreen(s.DrawPlane.ToLocal(m.Latitude, m.Longitude), out float fx, out float fy);
+                    if (!persp.IsFlat && fy < cy - persp.HorizonAbovePivot * 0.95) continue; // beyond the horizon
+                    persp.ToScreen(fx, fy, out double sx, out double sy);
+                    float px = (float)sx, py = (float)sy;
+                    if (px < -r || py < -r || px > Width + r || py > Height + r) continue;
+                    using (var fill = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor(MarkerColour(m.Kind)) })
+                    {
+                        canvas.DrawCircle(px, py, r + 2 * _density, _markerEdge);
+                        canvas.DrawCircle(px, py, r, fill);
+                    }
+                    string letter = Tr.T(AgOpenGPS.Mobile.Core.FieldMarker.KindName(m.Kind)).Substring(0, 1).ToUpperInvariant();
+                    canvas.DrawText(letter, px, py + 4.5f * _density, _markerText);
+                    _markerSpots.Add((m, px, py));
+                }
+            }
 
             if (!persp.IsFlat)
             {

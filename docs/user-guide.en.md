@@ -31,6 +31,7 @@
 - Tab **Lines**: **Straight** or **Curve**, **A** and **B**, and the saved **Lines...**.
 - Recording a boundary or a line opens its tab by itself; when it is done, you are back on **Drive**.
 - **☰ Menu** (top right): **Records**, **Settings** and **Help**.
+- **Leaving the app**: with **Home** the connection keeps running in the background (with a notification). Swiping the app away from the recent apps, or **Disconnect**, ends it.
 
 ## Implements
 
@@ -64,7 +65,11 @@ The line is saved in the open field. Passes lie one working width apart on both 
 
 ## Worked area
 
-Press **Work: ON** when the implement works and **Work: OFF** at the headland. The worked ground turns green on the map (overlap red). Below the button: **worked**, **left**, **% done** and **overlap** in hectares. It is saved per field.
+Press **Work: ON** when the implement works and **Work: OFF** at the headland. The worked ground turns green on the map (overlap red). Below the button: **worked**, **left**, **% done** and **overlap** in hectares. It is saved per field. With a boundary, it also shows **about how long** the rest will take, from the pace of the current job (or, in its first minutes, from the speed and width).
+
+## Field markers
+
+On the **Drive** tab press **📍 Mark a spot** and choose **Stone**, **Wet spot**, **Pole**, **Drain** or **Other**: the spot where the tractor is now is marked, as a round pin with a letter on the map. Tap a pin to change it, add a note (e.g. *big stone, keep 2 m away*) or delete it. Coming towards a marker, a sound plays and the screen says what it is and how far (about 15 m ahead). Markers belong to the field and are in the backup.
 
 ## Headland
 

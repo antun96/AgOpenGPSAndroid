@@ -27,6 +27,9 @@ namespace AgOpenGPS.Droid
         public static FieldStore Fields { get; private set; }
         /// <summary>Saved implements; the one in use is copied into the settings (<see cref="UseImplement"/>).</summary>
         public static ImplementStore Implements { get; private set; }
+        /// <summary>Field markers: stones, wet spots, poles...</summary>
+        public static MarkerStore Markers { get; private set; }
+        private static readonly MarkerWatch _markerWatch = new MarkerWatch();
         public static GuidanceEngine Guidance { get; } = new GuidanceEngine();
         public static LinkSupervisor Link { get; private set; }
         public static ConcurrentQueue<string> RawLog { get; } = new ConcurrentQueue<string>();
@@ -98,6 +101,20 @@ namespace AgOpenGPS.Droid
                     LastAlert = AlertPlayer.Message(kind);
                     LastAlertUtc = DateTime.UtcNow;
                 }
+
+                // Field markers ahead (stone, wet spot...): one sound, and what it is and how far.
+                if (receiving && g.Fix != null && Settings.Alerts.Contains(AlertKind.MarkerAhead))
+                {
+                    var near = _markerWatch.Update(Markers.For(g.ActiveField?.Id), g.Fix.Latitude, g.Fix.Longitude, g.VehicleHeading, g.Fix.SpeedKmh);
+                    if (near.Count > 0)
+                    {
+                        FieldMarker m = near[0].Marker;
+                        Sounds.Play(AlertKind.MarkerAhead);
+                        LastAlert = Tr.F("{0} ahead, {1:0} m", Tr.T(FieldMarker.KindName(m.Kind)), near[0].Meters)
+                            + (string.IsNullOrEmpty(m.Note) ? "" : ": " + m.Note);
+                        LastAlertUtc = DateTime.UtcNow;
+                    }
+                }
             }
             catch (Exception)
             {
@@ -128,6 +145,7 @@ namespace AgOpenGPS.Droid
                 Map = new MapTileProvider(Path.Combine(dir, "maptiles"));
                 Jobs = new JobLog(Path.Combine(dir, "jobs.json"));
                 Implements = new ImplementStore(Path.Combine(dir, Backup.ImplementsFile));
+                Markers = new MarkerStore(Path.Combine(dir, Backup.MarkersFile));
                 MigrateImplement();
                 ApplySettings();
                 Guidance.SetActiveField(Fields.Active);
@@ -223,6 +241,16 @@ namespace AgOpenGPS.Droid
             ApplySettings();
         }
 
+        // ---------------------------------------------------------------- markers
+
+        /// <summary>Marks a spot at the tractor's position in the open field. Null without a position.</summary>
+        public static FieldMarker AddMarker(MarkerKind kind)
+        {
+            GnssFix fix = Guidance.GetSnapshot().Fix;
+            if (fix == null || !fix.HasPosition) return null;
+            return Markers.Add(new FieldMarker { FieldId = Fields.Active?.Id, Latitude = fix.Latitude, Longitude = fix.Longitude, Kind = kind });
+        }
+
         // ---------------------------------------------------------------- full backup
 
         private static string DataDir => _context.FilesDir.AbsolutePath;
@@ -237,7 +265,7 @@ namespace AgOpenGPS.Droid
             Jobs?.Save();
             var files = new Dictionary<string, byte[]>();
             string dir = DataDir;
-            foreach (string name in new[] { Backup.FieldsFile, Backup.LinesFile, Backup.JobsFile, Backup.ImplementsFile })
+            foreach (string name in new[] { Backup.FieldsFile, Backup.LinesFile, Backup.JobsFile, Backup.ImplementsFile, Backup.MarkersFile })
             {
                 string path = Path.Combine(dir, name);
                 if (File.Exists(path)) files[name] = File.ReadAllBytes(path);
@@ -267,7 +295,7 @@ namespace AgOpenGPS.Droid
                 Guidance.Working = false;
                 Guidance.SetCoverage(null);
                 string dir = DataDir;
-                foreach (string name in new[] { Backup.FieldsFile, Backup.LinesFile, Backup.JobsFile, Backup.ImplementsFile })
+                foreach (string name in new[] { Backup.FieldsFile, Backup.LinesFile, Backup.JobsFile, Backup.ImplementsFile, Backup.MarkersFile })
                     File.Delete(Path.Combine(dir, name));
                 foreach (string folder in new[] { Backup.TracksFolder, Backup.CoverageFolder })
                 {
@@ -286,6 +314,7 @@ namespace AgOpenGPS.Droid
                 Fields = new FieldStore(Path.Combine(dir, Backup.FieldsFile));
                 Jobs = new JobLog(Path.Combine(dir, Backup.JobsFile));
                 Implements = new ImplementStore(Path.Combine(dir, Backup.ImplementsFile));
+                Markers = new MarkerStore(Path.Combine(dir, Backup.MarkersFile));
                 MigrateImplement(); // an older backup without implements
                 Guidance.SetActiveField(Fields.Active);
                 Guidance.SetCoverage(LoadCoverage(Fields.Active));
@@ -343,6 +372,7 @@ namespace AgOpenGPS.Droid
             if (wasOpen) Guidance.SetCoverage(null);
             try { File.Delete(CoveragePath(field)); } catch (IOException) { }
             Lines.DeleteForField(field.Id);
+            Markers.DeleteForField(field.Id);
             Fields.Delete(field.Id);
             if (wasOpen) OpenField(null);
         }

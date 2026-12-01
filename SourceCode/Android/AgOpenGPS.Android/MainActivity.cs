@@ -325,6 +325,52 @@ namespace AgOpenGPS.Droid
             b.Show();
         }
 
+        // ---------------------------------------------------------------- field markers
+
+        private static readonly MarkerKind[] MarkerKinds = { MarkerKind.Stone, MarkerKind.WetSpot, MarkerKind.Pole, MarkerKind.Drain, MarkerKind.Other };
+
+        /// <summary>Marks the spot where the tractor is: one tap for what it is.</summary>
+        private void MarkSpot()
+        {
+            string[] names = MarkerKinds.Select(k => Tr.T(FieldMarker.KindName(k))).ToArray();
+            new AlertDialog.Builder(this)
+                .SetTitle(Tr.T("Mark this spot as"))
+                .SetItems(names, (s, e) =>
+                {
+                    FieldMarker m = AppState.AddMarker(MarkerKinds[e.Which]);
+                    if (m == null) Toast_(Tr.T("No position yet"));
+                    else Toast_(Tr.F("{0} marked. Tap it on the map to add a note or delete it.", names[e.Which]), true);
+                })
+                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
+                .Show();
+        }
+
+        /// <summary>A marker tapped on the map: change what it is, its note, or delete it.</summary>
+        private void EditMarker(FieldMarker m)
+        {
+            int pad = Dp(20);
+            var box = new LinearLayout(this) { Orientation = Orientation.Vertical };
+            box.SetPadding(pad, Dp(8), pad, 0);
+            var kinds = new Spinner(this);
+            var ad = new ArrayAdapter<string>(this, global::Android.Resource.Layout.SimpleSpinnerItem,
+                MarkerKinds.Select(k => Tr.T(FieldMarker.KindName(k))).ToList());
+            ad.SetDropDownViewResource(global::Android.Resource.Layout.SimpleSpinnerDropDownItem);
+            kinds.Adapter = ad;
+            kinds.SetSelection(Math.Max(0, Array.IndexOf(MarkerKinds, m.Kind)));
+            box.AddView(kinds);
+            var note = new EditText(this) { Text = m.Note, Hint = Tr.T("Note (e.g. big stone, keep 2 m away)") };
+            note.InputType = global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextFlagCapSentences;
+            box.AddView(note);
+            box.AddView(Ui.Hint(this, Tr.F("Marked {0}", m.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv))));
+            new AlertDialog.Builder(this)
+                .SetTitle(Tr.T("Field marker"))
+                .SetView(box)
+                .SetPositiveButton(Tr.T("Save"), (s, e) => AppState.Markers.Update(m.Id, MarkerKinds[Math.Max(0, kinds.SelectedItemPosition)], note.Text))
+                .SetNeutralButton(Tr.T("Delete"), (s, e) => AppState.Markers.Delete(m.Id))
+                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
+                .Show();
+        }
+
         /// <summary>Once, just after a job started: what is being done?</summary>
         private void AskWorkType()
         {
@@ -614,6 +660,7 @@ namespace AgOpenGPS.Droid
 
             bool coverageOn = AppState.Settings.RecordCoverage;
             _view.ShowCoverage = coverageOn && AppState.Settings.ShowCoverage;
+            _view.Markers = AppState.Markers.For(g.ActiveField?.Id);
             _view.Show(g);
 
             _implementButton.Text = ImplementDialogs.Short(AppState.Implements.Active) + "  ▾";
@@ -624,6 +671,13 @@ namespace AgOpenGPS.Droid
             _work.SetBackgroundColor(Color.ParseColor(g.Working ? "#2E7D32" : "#9E9E9E"));
             _work.SetTextColor(Color.White);
             _stats.Text = g.WorkedSquareMeters > 0 || !double.IsNaN(g.FieldSquareMeters) ? FormatStats(g) : "";
+            // Time to finish the rest of the field, at this job's pace (or from speed and width at first).
+            if (!double.IsNaN(g.FieldSquareMeters) && g.FieldSquareMeters > 0 && g.WorkedSquareMeters > 0)
+            {
+                double leftHa = Math.Max(0, g.FieldSquareMeters - (double.IsNaN(g.WorkedInsideSquareMeters) ? 0 : g.WorkedInsideSquareMeters)) / 10000.0;
+                double hours = WorkEstimate.HoursLeft(leftHa, AppState.Jobs.Current, g.Fix?.SpeedKmh ?? double.NaN, AppState.Settings.WorkingWidthMeters);
+                if (!double.IsNaN(hours)) _stats.Text += "\n" + Tr.F("About {0} to finish", WorkEstimate.Format(hours));
+            }
 
             _connect.Text = AppState.IsConnected ? Tr.T("Disconnect") : Tr.T("Connect");
 
@@ -861,6 +915,7 @@ namespace AgOpenGPS.Droid
             // Guidance view with the distance and edge overlay.
             var frame = new FrameLayout(this);
             _view = new GuidanceView(this);
+            _view.MarkerTapped += EditMarker;
             frame.AddView(_view);
             var overlay = new LinearLayout(this) { Orientation = Orientation.Vertical };
             overlay.SetGravity(GravityFlags.CenterHorizontal);
@@ -990,6 +1045,7 @@ namespace AgOpenGPS.Droid
             panel.AddView(nudge);
             panel.AddView(Ui.Button(this, Tr.T("Reset nudge"), AppState.ResetNudge, 44));
             panel.AddView(Ui.Button(this, Tr.T("Jobs..."), ShowJobs, 48));
+            panel.AddView(Ui.Button(this, "📍 " + Tr.T("Mark a spot"), MarkSpot, 48));
             // Where you are, at a glance; tap to change it.
             _driveInfo = Ui.Text(this, 14, false, Palette.PanelLabel);
             _driveInfo.SetPadding(0, Dp(10), 0, 0);

@@ -562,6 +562,7 @@ namespace AgOpenGPS.Droid
             }
             AlertBox(AlertKind.FieldEdge, "Field edge ahead");
             AlertBox(AlertKind.HeadlandAhead, "Headland ahead");
+            AlertBox(AlertKind.MarkerAhead, "Field marker ahead (stone, wet spot...)");
             _alertEdge = Ui.Field(this, page, Tr.T("Warn this far from the edge (m)"), InputTypes.ClassNumber | InputTypes.NumberFlagDecimal);
             AlertBox(AlertKind.LeftField, "Left the field");
             AlertBox(AlertKind.RtkLost, "RTK Fix lost");

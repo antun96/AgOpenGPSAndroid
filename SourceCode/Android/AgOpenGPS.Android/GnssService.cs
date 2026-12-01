@@ -75,6 +75,17 @@ namespace AgOpenGPS.Droid
             return StartCommandResult.NotSticky;
         }
 
+        /// <summary>
+        /// The app was swiped away from the recent apps: that means "quit", so the connection ends
+        /// and the notification goes. Leaving with Home keeps everything running in the background.
+        /// </summary>
+        public override void OnTaskRemoved(Intent rootIntent)
+        {
+            Task.Run(AppState.Disconnect); // stops this service too
+            StopSelf();
+            base.OnTaskRemoved(rootIntent);
+        }
+
         public override void OnDestroy()
         {
             _running = false;

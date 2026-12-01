@@ -31,6 +31,7 @@
 - Kartica **Linije**: **Ravna** ili **Krivulja**, **A** i **B** te spremljene **Linije...**.
 - Snimanje međe ili linije samo otvara svoju karticu; kad završi, vraćate se na **Vožnja**.
 - **☰ Izbornik** (gore desno): **Evidencija**, **Postavke** i **Pomoć**.
+- **Izlaz iz aplikacije**: s **Početnim zaslonom** veza radi dalje u pozadini (uz obavijest). Povlačenjem aplikacije iz nedavnih aplikacija ili s **Odspoji** ona završava.
 
 ## Priključci
 
@@ -64,7 +65,11 @@ Linija se sprema u otvorenu parcelu. Prohodi su s obje strane razmaknuti za radn
 
 ## Obrađena površina
 
-Pritisnite **Rad: UKLJ.** dok priključak radi i **Rad: ISKLJ.** na uvrtinama. Obrađeno tlo na karti postaje zeleno (preklop crveno). Ispod gumba: **obrađeno**, **preostalo**, **% gotovo** i **preklop** u hektarima. Sprema se za svaku parcelu.
+Pritisnite **Rad: UKLJ.** dok priključak radi i **Rad: ISKLJ.** na uvrtinama. Obrađeno tlo na karti postaje zeleno (preklop crveno). Ispod gumba: **obrađeno**, **preostalo**, **% gotovo** i **preklop** u hektarima. Sprema se za svaku parcelu. S međom pokazuje i **otprilike koliko će trajati** ostatak, prema tempu trenutnog posla (ili, u prvim minutama, prema brzini i širini).
+
+## Oznake na parceli
+
+Na kartici **Vožnja** pritisnite **📍 Označi mjesto** i odaberite **Kamen**, **Mokro mjesto**, **Stup**, **Drenaža** ili **Ostalo**: označava se mjesto gdje je traktor sada, kao okrugla oznaka sa slovom na karti. Dodirnite oznaku za promjenu, bilješku (npr. *velik kamen, držati 2 m razmaka*) ili brisanje. Kad se približavate oznaci, oglasi se zvuk i zaslon pokaže što je i koliko je daleko (oko 15 m ispred). Oznake pripadaju parceli i nalaze se u sigurnosnoj kopiji.
 
 ## Uvrtine
 
