@@ -103,7 +103,7 @@ S **SeedControl** nadzorom na sijačici, zaslon za vožnju pokazuje **jedno svje
 1. **Postavke → Nadzor sijačice**: označite *Prikaži redove sijačice*, zatim pritisnite **Pronađi sijačicu...** i dodirnite svoju sijačicu (npr. *SeedControl-1A2B*). Android prvi put traži Bluetooth dopuštenje (uređaji u blizini).
 2. Sijačica se pamti i sama se ponovno spaja, i nakon što je bila isključena.
 
-Svjetla, jedno po redu, brojana kao u nadzoru sijačice (red 1 je njegov red 1):
+Svjetla, jedno po redu, brojana slijeva kako se vidi sa sjedala u vožnji naprijed: red 1 je lijevi red, kao u nadzoru sijačice.
 
 - **Zeleno**: red dobro sije.
 - **Žuto**: upozorenje. Red i dalje sije, ali ne dobro: provjerite ga na sljedećim uvrtinama.

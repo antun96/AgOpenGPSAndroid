@@ -103,7 +103,7 @@ With a **SeedControl** planter monitor on the planter, the driving screen shows 
 1. **Settings → Planter monitor**: tick *Show the planter rows*, then press **Find planter...** and tap your planter (e.g. *SeedControl-1A2B*). Android asks for the Bluetooth (nearby devices) permission the first time.
 2. The planter is remembered and connected again by itself, also after it was switched off.
 
-The lights, one per row, numbered as in the planter monitor (row 1 is its row 1):
+The lights, one per row, numbered from the left as seen from the seat, driving forward: row 1 is the left row, as on the planter monitor.
 
 - **Green**: the row sows well.
 - **Yellow**: a warning. The row still sows, but not well: check it at the next headland.
