@@ -169,6 +169,7 @@ namespace AgOpenGPS.Droid
             Guidance.AutoHeadland = Settings.AutoHeadland;
             Palette.SetDay(Settings.DayColours);
             Tr.SetLanguage(Settings.Language);
+            if (_context != null) ApplyPlanter();
             if (Map != null) Map.UrlTemplate = string.IsNullOrWhiteSpace(Settings.MapUrl) ? MapTiles.DefaultUrl : Settings.MapUrl;
             ReloadAlerts();
         }
@@ -239,6 +240,44 @@ namespace AgOpenGPS.Droid
             if (i.HeadlandWidth.HasValue) Settings.HeadlandWidth = i.HeadlandWidth.Value.ToString("0.###", ci);
             Settings.Save();
             ApplySettings();
+        }
+
+        // ---------------------------------------------------------------- planter monitor
+
+        /// <summary>The planter rows' lights (SeedControl over Bluetooth LE).</summary>
+        public static PlanterMonitor Planter { get; } = new PlanterMonitor();
+        private static PlanterLink _planterLink;
+
+        /// <summary>"Connected", "Connecting", "No connection" or "" when the planter monitor is off.</summary>
+        public static string PlanterState => _planterLink?.State ?? "";
+        public static PlanterInfo PlanterInfo => _planterLink?.Info;
+
+        /// <summary>Starts or stops the planter link as the settings say (on, and a planter chosen).</summary>
+        public static void ApplyPlanter()
+        {
+            string address = Settings.PlanterEnabled && BluetoothAdapter.CheckBluetoothAddress(Settings.PlanterAddress) ? Settings.PlanterAddress : null;
+            if (_planterLink != null && _planterLink.Address == address) return;
+            _planterLink?.Stop();
+            _planterLink = null;
+            Planter.SetConnected(false);
+            if (address == null) return;
+            _planterLink = new PlanterLink(_context, Adapter, address, Planter, OnRowAlarms);
+            _planterLink.Start();
+        }
+
+        /// <summary>Rows that just turned red: a sound (unless muted) and which rows, for the screen.</summary>
+        private static void OnRowAlarms(System.Collections.Generic.List<int> rows)
+        {
+            if (!Settings.Alerts.Contains(AlertKind.RowAlarm)) return;
+            Sounds.Play(AlertKind.RowAlarm);
+            PlanterStatus s = Planter.Last;
+            var parts = rows.Select(i =>
+            {
+                string reason = s != null && i < s.Rows.Count ? PlanterMonitor.ReasonLabel(s.Rows[i].Reason) : "";
+                return reason.Length == 0 ? Tr.F("row {0}", i + 1) : Tr.F("row {0} ({1})", i + 1, Tr.T(reason));
+            });
+            LastAlert = Tr.F("Planter alarm: {0}", string.Join(", ", parts));
+            LastAlertUtc = DateTime.UtcNow;
         }
 
         // ---------------------------------------------------------------- markers

@@ -15,6 +15,9 @@ namespace AgOpenGPS.Droid
             _prefs = context.GetSharedPreferences("agopengps", FileCreationMode.Private);
             DeviceAddress = _prefs.GetString("bt.address", "");
             AutoConnect = _prefs.GetBoolean("bt.autoconnect", true);
+            PlanterEnabled = _prefs.GetBoolean("planter.enabled", false);
+            PlanterAddress = _prefs.GetString("planter.address", "");
+            PlanterName = _prefs.GetString("planter.name", "");
             NtripEnabled = _prefs.GetBoolean("ntrip.enabled", false);
             NtripHost = _prefs.GetString("ntrip.host", "");
             NtripPort = _prefs.GetString("ntrip.port", "2101");
@@ -52,6 +55,9 @@ namespace AgOpenGPS.Droid
         }
 
         public string DeviceAddress;
+        /// <summary>Planter monitor (SeedControl over Bluetooth LE): on, and the chosen planter.</summary>
+        public bool PlanterEnabled;
+        public string PlanterAddress, PlanterName;
         public bool AutoConnect;
         public bool NtripEnabled;
         public string NtripHost, NtripPort, NtripMount, NtripUser, NtripPassword, NtripGgaSeconds;
@@ -189,6 +195,9 @@ namespace AgOpenGPS.Droid
             _prefs.Edit()
                 .PutString("bt.address", DeviceAddress)
                 .PutBoolean("bt.autoconnect", AutoConnect)
+                .PutBoolean("planter.enabled", PlanterEnabled)
+                .PutString("planter.address", PlanterAddress)
+                .PutString("planter.name", PlanterName)
                 .PutBoolean("ntrip.enabled", NtripEnabled)
                 .PutString("ntrip.host", NtripHost)
                 .PutString("ntrip.port", NtripPort)

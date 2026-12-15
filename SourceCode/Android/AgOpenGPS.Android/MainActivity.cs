@@ -50,6 +50,7 @@ namespace AgOpenGPS.Droid
         private TextView _driveInfo;
         private Button _implementButton;
         private HorizontalScrollView _simScroll;
+        private RowLightsView _rowLights;
         private ScrollView _panelScroll;
         private Button _followButton, _tiltButton;
         private CompassView _compass;
@@ -646,6 +647,7 @@ namespace AgOpenGPS.Droid
             _view.MapAttribution = settings.MapAttribution;
             _view.MapMaxZoom = settings.MapMaxZoomLevel;
             RenderSimulator();
+            RenderPlanter();
 
             // Compass and tilt button follow the map.
             _compass.Show(_view.ShownRotation, _view.NorthUp);
@@ -793,6 +795,30 @@ namespace AgOpenGPS.Droid
             if (sim == null) return;
             sim.AutoSteer = false;
             sim.WheelAngle = degrees == 0 ? 0 : sim.WheelAngle + degrees;
+        }
+
+        /// <summary>The planter lights: one per row, grey with a dash while there is no recent message.</summary>
+        private void RenderPlanter()
+        {
+            bool on = AppState.Settings.PlanterEnabled;
+            _rowLights.Visibility = on ? ViewStates.Visible : ViewStates.Gone;
+            if (!on) return;
+            DateTime now = DateTime.UtcNow;
+            PlanterStatus last = AppState.Planter.Last;
+            bool fresh = AppState.Planter.Fresh(now);
+            string caption = string.IsNullOrEmpty(AppState.Settings.PlanterAddress) ? Tr.T("Planter: choose it in Settings")
+                : !fresh ? Tr.T("Planter: no connection")
+                : last.Simulation ? Tr.T("Planter: simulation")
+                : last.ImplementType == 2 ? Tr.T("Seed drill") : Tr.T("Planter");
+            _rowLights.Show(AppState.Planter.Lights(now), caption);
+            // Above the simulator bar while it shows.
+            var lp = (FrameLayout.LayoutParams)_rowLights.LayoutParameters;
+            int bottom = _simScroll.Visibility == ViewStates.Visible ? Dp(100) : Dp(30);
+            if (lp.BottomMargin != bottom)
+            {
+                lp.BottomMargin = bottom;
+                _rowLights.LayoutParameters = lp;
+            }
         }
 
         private void RenderSimulator()
@@ -999,6 +1025,11 @@ namespace AgOpenGPS.Droid
             var sp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, GravityFlags.Bottom | GravityFlags.Left)
             { LeftMargin = Dp(8), RightMargin = Dp(MapButtonDp + 14), BottomMargin = Dp(24) };
             frame.AddView(_simScroll, sp);
+
+            // Planter rows (SeedControl over Bluetooth LE): bottom middle of the map, when switched on.
+            _rowLights = new RowLightsView(this) { Visibility = ViewStates.Gone };
+            frame.AddView(_rowLights, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent,
+                GravityFlags.Bottom | GravityFlags.CenterHorizontal) { BottomMargin = Dp(30) });
             body.AddView(frame, Ui.Weight(1, ViewGroup.LayoutParams.MatchParent));
 
             // Right panel: tabs, then the chosen tab's page.

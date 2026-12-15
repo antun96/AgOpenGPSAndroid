@@ -96,6 +96,22 @@ Dok je Rad uključen, aplikacija snima i **trag**: kuda ste vozili, s vremenom p
 - **Linije**: sve A-B linije po parcelama. Dodirom je koristite, preimenujete ili brišete.
 - **Podaci**: **Spremi sve** i **Vrati...** te koliko prostora zauzima svaki dio.
 
+## Nadzor sijačice
+
+S **SeedControl** nadzorom na sijačici, zaslon za vožnju pokazuje **jedno svjetlo po redu**, na dnu karte. Sijačica se spaja preko Bluetooth LE, uz prijemnik; oboje radi istovremeno.
+
+1. **Postavke → Nadzor sijačice**: označite *Prikaži redove sijačice*, zatim pritisnite **Pronađi sijačicu...** i dodirnite svoju sijačicu (npr. *SeedControl-1A2B*). Android prvi put traži Bluetooth dopuštenje (uređaji u blizini).
+2. Sijačica se pamti i sama se ponovno spaja, i nakon što je bila isključena.
+
+Svjetla:
+
+- **Zeleno**: red dobro sije. **Žuto**: upozorenje. **Crveno**: alarm. **Sivo**: sijačica ne radi (podignuta ili stoji).
+- Ispod žutog ili crvenog svjetla razlog: *nema sjemena*, *začepljeno*, *promašaji* ili *dvostruko*.
+- **Sivo s crticom** i *nema veze*: 3 s nema poruke od sijačice. To nikad ne znači "sve u redu": provjerite sijačicu.
+- *Sijačica: simulacija* znači da sijačica izvodi vlastiti test, a ne pravu sjetvu.
+
+Kad red postane crven tijekom sjetve, oglasi se kratki zvuk i zaslon pokaže koji red. Isključuje se u **Postavke → Zvučna upozorenja**. Žitna sijačica sa sekcijama na isti način pokazuje jedno svjetlo po sekciji.
+
 ## Zvučna upozorenja
 
 **Postavke → Zvučna upozorenja**: rub parcele ispred, izlazak s parcele, RTK Fix izgubljen i ponovno tu, korekcije prestale, veza izgubljena, izvan linije. Svako se oglasi jednom po događaju, i kad je tablet utišan. **Probni zvuk** provjerava glasnoću.

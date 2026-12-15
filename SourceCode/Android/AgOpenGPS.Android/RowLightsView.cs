@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using Android.Content;
+using Android.Graphics;
+using Android.Views;
+using AgOpenGPS.Mobile.Core;
+
+namespace AgOpenGPS.Droid
+{
+    /// <summary>
+    /// The planter's rows as lights, on a dark strip over the map: grey = idle, green = OK,
+    /// yellow = warning, red = alarm, with the row number and the reason below. Without a recent
+    /// message every light is grey with a dash, so a lost link never looks like "all OK".
+    /// </summary>
+    public sealed class RowLightsView : View
+    {
+        private readonly float _d;
+        private readonly Paint _back = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(170, 0, 0, 0) };
+        private readonly Paint _light = new Paint(PaintFlags.AntiAlias);
+        private readonly Paint _edge = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(200, 255, 255, 255) };
+        private readonly Paint _number = new Paint(PaintFlags.AntiAlias) { TextAlign = Paint.Align.Center, FakeBoldText = true };
+        private readonly Paint _label = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#ECEFF1"), TextAlign = Paint.Align.Center };
+        private readonly Paint _title = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#ECEFF1"), FakeBoldText = true };
+        private List<(RowLight Light, RowReason Reason)> _lights = new List<(RowLight, RowReason)>();
+        private string _caption = "";
+
+        private const float LightDp = 30, GapDp = 14, PadDp = 10;
+
+        public RowLightsView(Context c) : base(c)
+        {
+            _d = c.Resources.DisplayMetrics.Density;
+            _edge.SetStyle(Paint.Style.Stroke);
+            _edge.StrokeWidth = 1.5f * _d;
+            _number.TextSize = 14 * _d;
+            _label.TextSize = 10.5f * _d;
+            _title.TextSize = 12 * _d;
+        }
+
+        /// <summary>The lights and a caption ("Planter", "Planter: no connection", "Planter: simulation").</summary>
+        public void Show(List<(RowLight Light, RowReason Reason)> lights, string caption)
+        {
+            bool sizeChanged = lights.Count != _lights.Count;
+            _lights = lights;
+            _caption = caption ?? "";
+            if (sizeChanged) RequestLayout();
+            Invalidate();
+        }
+
+        private float RowWidth => (LightDp + GapDp) * _d;
+
+        protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
+        {
+            int n = Math.Max(1, _lights.Count);
+            float lightsWidth = n * RowWidth + 2 * PadDp * _d;
+            float w = Math.Max(lightsWidth, _title.MeasureText(_caption) + 2 * PadDp * _d);
+            float h = (PadDp + 16 + LightDp + 16 + PadDp - 4) * _d;
+            SetMeasuredDimension(ResolveSize((int)Math.Ceiling(w), widthMeasureSpec), ResolveSize((int)Math.Ceiling(h), heightMeasureSpec));
+        }
+
+        private static string Colour(RowLight l)
+        {
+            switch (l)
+            {
+                case RowLight.Ok: return "#43A047";
+                case RowLight.Warn: return "#FDD835";
+                case RowLight.Alarm: return "#E53935";
+                case RowLight.Idle: return "#9E9E9E";
+                default: return "#546E7A"; // no connection
+            }
+        }
+
+        protected override void OnDraw(Canvas canvas)
+        {
+            base.OnDraw(canvas);
+            float r = 10 * _d;
+            canvas.DrawRoundRect(new RectF(0, 0, Width, Height), r, r, _back);
+            canvas.DrawText(_caption, PadDp * _d, (PadDp + 11) * _d, _title);
+
+            int n = _lights.Count;
+            float total = n * RowWidth;
+            float x0 = (Width - total) / 2f + RowWidth / 2f;
+            float cy = (PadDp + 16 + LightDp / 2) * _d;
+            float lr = LightDp / 2 * _d;
+            for (int i = 0; i < n; i++)
+            {
+                var (light, reason) = _lights[i];
+                float cx = x0 + i * RowWidth;
+                _light.Color = Color.ParseColor(Colour(light));
+                canvas.DrawCircle(cx, cy, lr, _light);
+                canvas.DrawCircle(cx, cy, lr, _edge);
+                _number.Color = light == RowLight.Warn ? Color.ParseColor("#212121") : Color.White;
+                string mark = light == RowLight.NoConnection ? "–" : (i + 1).ToString();
+                canvas.DrawText(mark, cx, cy + 5 * _d, _number);
+                string label = light == RowLight.Warn || light == RowLight.Alarm ? Tr.T(PlanterMonitor.ReasonLabel(reason)) : "";
+                if (label.Length > 0) canvas.DrawText(label, cx, cy + lr + 13 * _d, _label);
+            }
+        }
+    }
+}

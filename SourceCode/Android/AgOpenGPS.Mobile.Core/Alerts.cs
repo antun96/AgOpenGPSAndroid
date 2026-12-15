@@ -23,6 +23,8 @@ namespace AgOpenGPS.Mobile.Core
         HeadlandAhead,
         /// <summary>Approaching a field marker (stone, wet spot...). Checked by <see cref="MarkerWatch"/>.</summary>
         MarkerAhead,
+        /// <summary>A planter row turned red (no seed, blocked...). Reported by <see cref="PlanterMonitor"/>.</summary>
+        RowAlarm,
     }
 
     /// <summary>What the alert checks look at, sampled a few times a second.</summary>
@@ -50,7 +52,7 @@ namespace AgOpenGPS.Mobile.Core
         public readonly HashSet<AlertKind> Enabled = new HashSet<AlertKind>
         {
             AlertKind.FieldEdge, AlertKind.LeftField, AlertKind.RtkLost, AlertKind.RtkBack,
-            AlertKind.CorrectionsStopped, AlertKind.LinkLost, AlertKind.HeadlandAhead, AlertKind.MarkerAhead,
+            AlertKind.CorrectionsStopped, AlertKind.LinkLost, AlertKind.HeadlandAhead, AlertKind.MarkerAhead, AlertKind.RowAlarm,
         };
         public double EdgeWarningMeters = 5.0;
         public double OffLineMeters = 0.20;

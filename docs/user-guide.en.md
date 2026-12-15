@@ -96,6 +96,22 @@ While Work is on, the app also records the **track**: where you drove, with the 
 - **Lines**: all A-B lines by field. Tap one to use, rename or delete it.
 - **Data**: **Back up everything** and **Restore...**, and how much storage each part uses.
 
+## Planter monitor
+
+With a **SeedControl** planter monitor on the planter, the driving screen shows **one light per row**, at the bottom of the map. The planter connects over Bluetooth LE, next to the receiver; both work at the same time.
+
+1. **Settings → Planter monitor**: tick *Show the planter rows*, then press **Find planter...** and tap your planter (e.g. *SeedControl-1A2B*). Android asks for the Bluetooth (nearby devices) permission the first time.
+2. The planter is remembered and connected again by itself, also after it was switched off.
+
+The lights:
+
+- **Green**: the row sows well. **Yellow**: a warning. **Red**: an alarm. **Grey**: the planter is not working (raised or standing).
+- Under a yellow or red light the reason: *no seed*, *blocked*, *misses* or *doubles*.
+- **Grey with a dash** and *no connection*: no message from the planter for 3 s. This never means "all OK": check the planter.
+- *Planter: simulation* means the planter runs its own test, not real sowing.
+
+When a row turns red while sowing, a short sound plays and the screen says which row. Switch it off in **Settings → Sound alerts**. A seed drill with sections shows one light per section the same way.
+
 ## Sound alerts
 
 **Settings → Sound alerts**: field edge ahead, left the field, RTK Fix lost and back, corrections stopped, connection lost, off the line. Each sounds once per event, also with the tablet on silent. **Test sound** checks the volume.

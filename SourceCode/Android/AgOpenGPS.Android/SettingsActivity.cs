@@ -84,6 +84,7 @@ namespace AgOpenGPS.Droid
             int index = _devices.SelectedItemPosition;
             if (index >= 0 && index < _deviceAddresses.Count) s.DeviceAddress = _deviceAddresses[index];
             s.AutoConnect = _autoConnect.Checked;
+            s.PlanterEnabled = _planterEnabled.Checked;
             s.NtripEnabled = _ntripEnabled.Checked;
             s.NtripHost = _host.Text.Trim();
             s.NtripPort = _port.Text.Trim();
@@ -141,6 +142,7 @@ namespace AgOpenGPS.Droid
         {
             AppSettings s = AppState.Settings;
             _autoConnect.Checked = s.AutoConnect;
+            _planterEnabled.Checked = s.PlanterEnabled;
             _ntripEnabled.Checked = s.NtripEnabled;
             _host.Text = s.NtripHost;
             _port.Text = s.NtripPort;
@@ -213,6 +215,100 @@ namespace AgOpenGPS.Droid
             }
         }
 
+        // ---------------------------------------------------------------- planter monitor
+
+        private CheckBox _planterEnabled;
+        private TextView _planterDevice, _planterStatus;
+        private PlanterScanner _scanner;
+        private const int PlanterPermissionRequest = 42;
+
+        private void RenderPlanterStatus()
+        {
+            if (_planterDevice == null) return;
+            AppSettings s = AppState.Settings;
+            _planterDevice.Text = string.IsNullOrEmpty(s.PlanterAddress) ? Tr.T("No planter chosen") : Tr.F("Planter: {0}", s.PlanterName);
+            string state = AppState.PlanterState;
+            PlanterInfo info = AppState.PlanterInfo;
+            PlanterStatus last = AppState.Planter.Last;
+            if (!s.PlanterEnabled) _planterStatus.Text = Tr.T("Off");
+            else if (state.Length == 0) _planterStatus.Text = Tr.T("Choose the planter first");
+            else if (AppState.Planter.Fresh(DateTime.UtcNow) && last != null)
+                _planterStatus.Text = Tr.F("Connected: {0} rows, {1:0.0} km/h", last.Rows.Count, last.SpeedKmh)
+                    + (last.Simulation ? "   " + Tr.T("(planter simulation)") : "");
+            else _planterStatus.Text = Tr.T(state) + (info != null && info.Rows > 0 ? "   " + Tr.F("{0} rows", info.Rows) : "");
+        }
+
+        /// <summary>Bluetooth LE scanning needs "nearby devices" (Android 12+) or location (older).</summary>
+        private string[] MissingScanPermissions()
+        {
+            var wanted = new List<string>();
+            if (OperatingSystem.IsAndroidVersionAtLeast(31))
+            {
+                if (CheckSelfPermission(global::Android.Manifest.Permission.BluetoothScan) != Permission.Granted) wanted.Add(global::Android.Manifest.Permission.BluetoothScan);
+                if (CheckSelfPermission(global::Android.Manifest.Permission.BluetoothConnect) != Permission.Granted) wanted.Add(global::Android.Manifest.Permission.BluetoothConnect);
+            }
+            else if (CheckSelfPermission(global::Android.Manifest.Permission.AccessFineLocation) != Permission.Granted)
+                wanted.Add(global::Android.Manifest.Permission.AccessFineLocation);
+            return wanted.ToArray();
+        }
+
+        private void FindPlanter()
+        {
+            string[] missing = MissingScanPermissions();
+            if (missing.Length > 0)
+            {
+                RequestPermissions(missing, PlanterPermissionRequest);
+                return;
+            }
+            var found = new List<(string Address, string Name, int Rssi)>();
+            var adapterList = new ArrayAdapter<string>(this, global::Android.Resource.Layout.SimpleListItem1, new List<string>());
+            AlertDialog dialog = null;
+            _scanner?.Stop();
+            _scanner = new PlanterScanner(AppState.Adapter, (address, name, rssi) => RunOnUiThread(() =>
+            {
+                int at = found.FindIndex(f => f.Address == address);
+                if (at >= 0) found[at] = (address, name, rssi);
+                else found.Add((address, name, rssi));
+                adapterList.Clear();
+                adapterList.AddAll(found.Select(f => Tr.F("{0}   (signal {1} dBm)", f.Name, f.Rssi)).ToList());
+                adapterList.NotifyDataSetChanged();
+                dialog?.SetTitle(Tr.F("Planters found: {0}", found.Count));
+            }));
+            if (!_scanner.Start())
+            {
+                Toast.MakeText(this, Tr.T("Cannot search: switch Bluetooth on (on Android 11 and older also location)."), ToastLength.Long).Show();
+                return;
+            }
+            dialog = new AlertDialog.Builder(this)
+                .SetTitle(Tr.T("Searching for planters..."))
+                .SetAdapter(adapterList, (s, e) =>
+                {
+                    var (address, name, _) = found[e.Which];
+                    AppSettings st = AppState.Settings;
+                    st.PlanterAddress = address;
+                    st.PlanterName = name;
+                    st.PlanterEnabled = true;
+                    _planterEnabled.Checked = true;
+                    st.Save();
+                    AppState.ApplyPlanter();
+                    Toast.MakeText(this, Tr.F("Planter {0} chosen", name), ToastLength.Short).Show();
+                })
+                .SetNegativeButton(Tr.T("Close"), (s, e) => { })
+                .Create();
+            dialog.DismissEvent += (s, e) => _scanner?.Stop();
+            dialog.Show();
+            // Stop searching after 15 s to save battery; the list stays.
+            new Handler(Looper.MainLooper).PostDelayed(() => _scanner?.Stop(), 15000);
+        }
+
+        public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
+        {
+            base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+            if (requestCode != PlanterPermissionRequest) return;
+            if (MissingScanPermissions().Length == 0) FindPlanter();
+            else Toast.MakeText(this, Tr.T("Without the Bluetooth permission the planter cannot be found."), ToastLength.Long).Show();
+        }
+
         private void LoadPairedDevices()
         {
             _deviceAddresses.Clear();
@@ -263,6 +359,7 @@ namespace AgOpenGPS.Droid
 
         private void RenderStatus()
         {
+            RenderPlanterStatus();
             LinkSnapshot snap = AppState.Link?.GetSnapshot();
             var sb = new StringBuilder();
             if (snap == null)
@@ -492,7 +589,7 @@ namespace AgOpenGPS.Droid
                 return pg;
             }
             // The menu order.
-            foreach (string name in new[] { "General", "Receiver", "NTRIP", "Implement", "Vehicle", "Headland", "Map", "Sound alerts", "Simulator", "Backup", "Diagnostics" })
+            foreach (string name in new[] { "General", "Receiver", "NTRIP", "Planter monitor", "Implement", "Vehicle", "Headland", "Map", "Sound alerts", "Simulator", "Backup", "Diagnostics" })
                 Section(Tr.T(name));
             LinearLayout page;
 
@@ -563,6 +660,7 @@ namespace AgOpenGPS.Droid
             AlertBox(AlertKind.FieldEdge, "Field edge ahead");
             AlertBox(AlertKind.HeadlandAhead, "Headland ahead");
             AlertBox(AlertKind.MarkerAhead, "Field marker ahead (stone, wet spot...)");
+            AlertBox(AlertKind.RowAlarm, "Planter row turns red (no seed, blocked...)");
             _alertEdge = Ui.Field(this, page, Tr.T("Warn this far from the edge (m)"), InputTypes.ClassNumber | InputTypes.NumberFlagDecimal);
             AlertBox(AlertKind.LeftField, "Left the field");
             AlertBox(AlertKind.RtkLost, "RTK Fix lost");
@@ -594,6 +692,17 @@ namespace AgOpenGPS.Droid
             _raw = Ui.Text(this, 12);
             _raw.Typeface = Typeface.Monospace;
             page.AddView(_raw);
+
+            page = Section(Tr.T("Planter monitor"));
+            page.AddView(Ui.Hint(this, Tr.T("A SeedControl planter monitor sends the state of each row over Bluetooth LE, next to the receiver's connection. The driving screen then shows one light per row.")));
+            _planterEnabled = new CheckBox(this) { Text = Tr.T("Show the planter rows (planter monitor on)") };
+            page.AddView(_planterEnabled);
+            _planterDevice = Ui.Text(this, 16, true);
+            page.AddView(_planterDevice);
+            page.AddView(Ui.Button(this, Tr.T("Find planter..."), FindPlanter, 48));
+            _planterStatus = Ui.Hint(this, "");
+            page.AddView(_planterStatus);
+            page.AddView(Ui.Hint(this, Tr.T("The planter is remembered and connected again by itself. A short sound when a row turns red can be switched off under Sound alerts.")));
 
             page = Section(Tr.T("NTRIP"));
             _ntripEnabled = new CheckBox(this) { Text = Tr.T("Send NTRIP corrections to the receiver over Bluetooth") };

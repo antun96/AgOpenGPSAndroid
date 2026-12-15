@@ -11,6 +11,11 @@
   <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
   <!-- Android 12+: talk to already paired devices. Scanning is not needed (pair in system settings). -->
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+  <!-- Bluetooth LE planter monitor (SeedControl): Android 12+ finds it without location access... -->
+  <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+  <!-- ...Android 11 and older need location permission to scan for Bluetooth LE devices. -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+  <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
   <!-- Keep the link, NTRIP and guidance running with the screen off or another app in front. -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
