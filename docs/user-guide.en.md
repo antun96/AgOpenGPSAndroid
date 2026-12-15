@@ -103,12 +103,22 @@ With a **SeedControl** planter monitor on the planter, the driving screen shows 
 1. **Settings → Planter monitor**: tick *Show the planter rows*, then press **Find planter...** and tap your planter (e.g. *SeedControl-1A2B*). Android asks for the Bluetooth (nearby devices) permission the first time.
 2. The planter is remembered and connected again by itself, also after it was switched off.
 
-The lights:
+The lights, one per row, numbered as in the planter monitor (row 1 is its row 1):
 
-- **Green**: the row sows well. **Yellow**: a warning. **Red**: an alarm. **Grey**: the planter is not working (raised or standing).
-- Under a yellow or red light the reason: *no seed*, *blocked*, *misses* or *doubles*.
-- **Grey with a dash** and *no connection*: no message from the planter for 3 s. This never means "all OK": check the planter.
-- *Planter: simulation* means the planter runs its own test, not real sowing.
+- **Green**: the row sows well.
+- **Yellow**: a warning. The row still sows, but not well: check it at the next headland.
+- **Red**: an alarm. The row is not sowing properly: stop and check it.
+- **Grey with a number**: the planter is not working (raised or standing), nothing to check.
+- **Grey with a dash** and *no connection*: no message from the planter for 3 s. This never means "all OK": check that the planter monitor is on and within Bluetooth range.
+
+Under a yellow or red light the reason:
+
+- *no seed*: the sensor sees no seeds although the planter moves. Usually the hopper is empty or the seed disc does not turn.
+- *blocked*: the sensor is covered: a blocked seed tube, or dirt or dust on the sensor.
+- *misses*: too many gaps in the row (empty places where a seed should be). Check the seed disc, the vacuum (if the planter has one) and the speed.
+- *doubles*: too many double seeds (two seeds in one place). Check the seed disc and the setting that removes extra seeds.
+
+The caption above the lights says what is connected: *Planter* or *Seed drill* (then each light is a section), *Planter: simulation* when the planter runs its own test (no real sowing, no alarm sound), or *Planter: no connection*.
 
 When a row turns red while sowing, a short sound plays and the screen says which row. Switch it off in **Settings → Sound alerts**. A seed drill with sections shows one light per section the same way.
 

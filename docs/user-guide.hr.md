@@ -103,12 +103,22 @@ S **SeedControl** nadzorom na sijačici, zaslon za vožnju pokazuje **jedno svje
 1. **Postavke → Nadzor sijačice**: označite *Prikaži redove sijačice*, zatim pritisnite **Pronađi sijačicu...** i dodirnite svoju sijačicu (npr. *SeedControl-1A2B*). Android prvi put traži Bluetooth dopuštenje (uređaji u blizini).
 2. Sijačica se pamti i sama se ponovno spaja, i nakon što je bila isključena.
 
-Svjetla:
+Svjetla, jedno po redu, brojana kao u nadzoru sijačice (red 1 je njegov red 1):
 
-- **Zeleno**: red dobro sije. **Žuto**: upozorenje. **Crveno**: alarm. **Sivo**: sijačica ne radi (podignuta ili stoji).
-- Ispod žutog ili crvenog svjetla razlog: *nema sjemena*, *začepljeno*, *promašaji* ili *dvostruko*.
-- **Sivo s crticom** i *nema veze*: 3 s nema poruke od sijačice. To nikad ne znači "sve u redu": provjerite sijačicu.
-- *Sijačica: simulacija* znači da sijačica izvodi vlastiti test, a ne pravu sjetvu.
+- **Zeleno**: red dobro sije.
+- **Žuto**: upozorenje. Red i dalje sije, ali ne dobro: provjerite ga na sljedećim uvrtinama.
+- **Crveno**: alarm. Red ne sije kako treba: zaustavite se i provjerite ga.
+- **Sivo s brojem**: sijačica ne radi (podignuta ili stoji), ništa za provjeru.
+- **Sivo s crticom** i *nema veze*: 3 s nema poruke od sijačice. To nikad ne znači "sve u redu": provjerite je li nadzor sijačice uključen i u dometu Bluetootha.
+
+Ispod žutog ili crvenog svjetla razlog:
+
+- *nema sjemena*: senzor ne vidi sjeme iako se sijačica kreće. Obično je spremnik prazan ili se disk za sjeme ne okreće.
+- *začepljeno*: senzor je prekriven: začepljena sjemenska cijev ili prljavština ili prašina na senzoru.
+- *promašaji*: previše praznih mjesta u redu (gdje bi trebalo biti sjeme). Provjerite disk, vakuum (ako ga sijačica ima) i brzinu.
+- *dvostruko*: previše dvostrukih sjemenki (dvije na istom mjestu). Provjerite disk i postavku koja uklanja višak sjemenki.
+
+Natpis iznad svjetala kaže što je spojeno: *Sijačica* ili *Žitna sijačica* (tada je svako svjetlo jedna sekcija), *Sijačica: simulacija* kad sijačica izvodi vlastiti test (nema prave sjetve ni zvuka alarma) ili *Sijačica: nema veze*.
 
 Kad red postane crven tijekom sjetve, oglasi se kratki zvuk i zaslon pokaže koji red. Isključuje se u **Postavke → Zvučna upozorenja**. Žitna sijačica sa sekcijama na isti način pokazuje jedno svjetlo po sekciji.
 

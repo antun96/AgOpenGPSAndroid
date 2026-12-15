@@ -24,16 +24,16 @@ namespace AgOpenGPS.Droid
         private List<(RowLight Light, RowReason Reason)> _lights = new List<(RowLight, RowReason)>();
         private string _caption = "";
 
-        private const float LightDp = 30, GapDp = 14, PadDp = 10;
+        private const float LightDp = 46, GapDp = 18, PadDp = 12;
 
         public RowLightsView(Context c) : base(c)
         {
             _d = c.Resources.DisplayMetrics.Density;
             _edge.SetStyle(Paint.Style.Stroke);
-            _edge.StrokeWidth = 1.5f * _d;
-            _number.TextSize = 14 * _d;
-            _label.TextSize = 10.5f * _d;
-            _title.TextSize = 12 * _d;
+            _edge.StrokeWidth = 2f * _d;
+            _number.TextSize = 20 * _d;
+            _label.TextSize = 13 * _d;
+            _title.TextSize = 15 * _d;
         }
 
         /// <summary>The lights and a caption ("Planter", "Planter: no connection", "Planter: simulation").</summary>
@@ -53,7 +53,7 @@ namespace AgOpenGPS.Droid
             int n = Math.Max(1, _lights.Count);
             float lightsWidth = n * RowWidth + 2 * PadDp * _d;
             float w = Math.Max(lightsWidth, _title.MeasureText(_caption) + 2 * PadDp * _d);
-            float h = (PadDp + 16 + LightDp + 16 + PadDp - 4) * _d;
+            float h = (PadDp + 20 + LightDp + 34 + PadDp - 4) * _d; // room for a reason on two lines
             SetMeasuredDimension(ResolveSize((int)Math.Ceiling(w), widthMeasureSpec), ResolveSize((int)Math.Ceiling(h), heightMeasureSpec));
         }
 
@@ -74,12 +74,12 @@ namespace AgOpenGPS.Droid
             base.OnDraw(canvas);
             float r = 10 * _d;
             canvas.DrawRoundRect(new RectF(0, 0, Width, Height), r, r, _back);
-            canvas.DrawText(_caption, PadDp * _d, (PadDp + 11) * _d, _title);
+            canvas.DrawText(_caption, PadDp * _d, (PadDp + 14) * _d, _title);
 
             int n = _lights.Count;
             float total = n * RowWidth;
             float x0 = (Width - total) / 2f + RowWidth / 2f;
-            float cy = (PadDp + 16 + LightDp / 2) * _d;
+            float cy = (PadDp + 20 + LightDp / 2) * _d;
             float lr = LightDp / 2 * _d;
             for (int i = 0; i < n; i++)
             {
@@ -90,9 +90,17 @@ namespace AgOpenGPS.Droid
                 canvas.DrawCircle(cx, cy, lr, _edge);
                 _number.Color = light == RowLight.Warn ? Color.ParseColor("#212121") : Color.White;
                 string mark = light == RowLight.NoConnection ? "–" : (i + 1).ToString();
-                canvas.DrawText(mark, cx, cy + 5 * _d, _number);
+                canvas.DrawText(mark, cx, cy + 7 * _d, _number);
                 string label = light == RowLight.Warn || light == RowLight.Alarm ? Tr.T(PlanterMonitor.ReasonLabel(reason)) : "";
-                if (label.Length > 0) canvas.DrawText(label, cx, cy + lr + 13 * _d, _label);
+                if (label.Length == 0) continue;
+                // A reason wider than its row ("nema sjemena") goes on two lines, so labels never touch.
+                int space = label.LastIndexOf(' ');
+                if (_label.MeasureText(label) > RowWidth - 4 * _d && space > 0)
+                {
+                    canvas.DrawText(label.Substring(0, space), cx, cy + lr + 16 * _d, _label);
+                    canvas.DrawText(label.Substring(space + 1), cx, cy + lr + 30 * _d, _label);
+                }
+                else canvas.DrawText(label, cx, cy + lr + 16 * _d, _label);
             }
         }
     }
