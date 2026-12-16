@@ -43,7 +43,7 @@ namespace AgOpenGPS.Droid
         {
             base.OnCreate(savedInstanceState);
             AppState.Init(this);
-            SetContentView(BuildLayout());
+            SetContentView(Ui.KeepClearOfSystemBars(BuildLayout()));
             Show(_tab);
         }
 
@@ -59,7 +59,7 @@ namespace AgOpenGPS.Droid
         private View BuildLayout()
         {
             var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
-            root.SetBackgroundColor(Color.ParseColor("#F2F2F2"));
+            root.SetBackgroundColor(Color.ParseColor("#37474F")); // shows behind the system bars
 
             var bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
             bar.SetBackgroundColor(Color.ParseColor("#37474F"));
@@ -86,12 +86,14 @@ namespace AgOpenGPS.Droid
             TabButton(Tab.Lines, Tr.T("Lines"));
             TabButton(Tab.Data, Tr.T("Data"));
             var tabScroll = new HorizontalScrollView(this);
+            tabScroll.SetBackgroundColor(Color.ParseColor("#F2F2F2"));
             tabScroll.AddView(tabs);
             root.AddView(tabScroll);
 
             _content = new LinearLayout(this) { Orientation = Orientation.Vertical };
             _content.SetPadding(Dp(16), Dp(8), Dp(16), Dp(24));
             _scroll = new ScrollView(this);
+            _scroll.SetBackgroundColor(Color.ParseColor("#F2F2F2"));
             _scroll.AddView(_content);
             root.AddView(_scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
             return root;

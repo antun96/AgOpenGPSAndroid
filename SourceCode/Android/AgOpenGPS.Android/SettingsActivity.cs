@@ -57,7 +57,7 @@ namespace AgOpenGPS.Droid
             base.OnCreate(savedInstanceState);
             AppState.Init(this);
             _ui = new Handler(Looper.MainLooper);
-            SetContentView(BuildLayout());
+            SetContentView(Ui.KeepClearOfSystemBars(BuildLayout()));
             LoadFields();
             LoadPairedDevices();
             _connectionKeyAtStart = AppState.Settings.ConnectionKey;
@@ -546,7 +546,7 @@ namespace AgOpenGPS.Droid
         private View BuildLayout()
         {
             var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
-            root.SetBackgroundColor(Color.ParseColor("#F2F2F2"));
+            root.SetBackgroundColor(Color.ParseColor("#37474F")); // shows behind the system bars
 
             // Title bar.
             var bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
@@ -561,6 +561,7 @@ namespace AgOpenGPS.Droid
 
             // Settings in sections: a menu on the left, the chosen section on the right.
             var body = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+            body.SetBackgroundColor(Color.ParseColor("#F2F2F2"));
             var menu = new LinearLayout(this) { Orientation = Orientation.Vertical };
             menu.SetPadding(Dp(8), Dp(8), Dp(8), Dp(8));
             var menuScroll = new ScrollView(this);

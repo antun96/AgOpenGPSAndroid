@@ -82,5 +82,29 @@ namespace AgOpenGPS.Droid
                 default: return "#6D4C41";
             }
         }
-    }
+    
+        /// <summary>
+        /// Keeps a screen clear of the status bar, the navigation bar and a camera cut-out. Apps that
+        /// target Android 15+ are drawn under them on Android 15 and newer ("edge to edge"), so on
+        /// a tablet held sideways the left or right edge of a screen can end up under the navigation
+        /// bar. The screen's own background shows behind the bars. The keyboard is kept clear too.
+        /// </summary>
+        public static View KeepClearOfSystemBars(View root)
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(35)) root.SetOnApplyWindowInsetsListener(new BarsPadding());
+            return root;
+        }
+
+        private sealed class BarsPadding : Java.Lang.Object, View.IOnApplyWindowInsetsListener
+        {
+            public WindowInsets OnApplyWindowInsets(View v, WindowInsets insets)
+            {
+                if (!OperatingSystem.IsAndroidVersionAtLeast(35)) return insets;
+                Insets bars = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+                Insets ime = insets.GetInsets(WindowInsets.Type.Ime());
+                v.SetPadding(bars.Left, bars.Top, bars.Right, Math.Max(bars.Bottom, ime.Bottom));
+                return WindowInsets.Consumed;
+            }
+        }
+}
 }

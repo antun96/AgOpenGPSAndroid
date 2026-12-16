@@ -65,7 +65,7 @@ namespace AgOpenGPS.Droid
             Window.AddFlags(WindowManagerFlags.KeepScreenOn);
             AppState.Init(this);
             _ui = new Handler(Looper.MainLooper);
-            SetContentView(BuildLayout());
+            SetContentView(Ui.KeepClearOfSystemBars(BuildLayout()));
             _builtLanguage = Tr.Version;
             _builtPalette = Palette.Version;
 

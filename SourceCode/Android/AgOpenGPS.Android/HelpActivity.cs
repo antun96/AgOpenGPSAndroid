@@ -30,7 +30,7 @@ namespace AgOpenGPS.Droid
         {
             base.OnCreate(savedInstanceState);
             AppState.Init(this);
-            SetContentView(BuildLayout());
+            SetContentView(Ui.KeepClearOfSystemBars(BuildLayout()));
             Show(Tr.IsCroatian ? "hr" : "en");
         }
 
@@ -57,7 +57,7 @@ namespace AgOpenGPS.Droid
         private View BuildLayout()
         {
             var root = new LinearLayout(this) { Orientation = Orientation.Vertical };
-            root.SetBackgroundColor(Color.ParseColor("#F2F2F2"));
+            root.SetBackgroundColor(Color.ParseColor("#37474F")); // shows behind the system bars
 
             var bar = new LinearLayout(this) { Orientation = Orientation.Horizontal };
             bar.SetBackgroundColor(Color.ParseColor("#37474F"));
@@ -92,6 +92,7 @@ namespace AgOpenGPS.Droid
             centre.AddView(card, new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WrapContent));
 
             _scroll = new ScrollView(this);
+            _scroll.SetBackgroundColor(Color.ParseColor("#F2F2F2"));
             _scroll.AddView(centre);
             root.AddView(_scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
             return root;
