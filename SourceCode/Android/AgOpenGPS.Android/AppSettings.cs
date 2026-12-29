@@ -13,45 +13,45 @@ namespace AgOpenGPS.Droid
         public AppSettings(Context context)
         {
             _prefs = context.GetSharedPreferences("agopengps", FileCreationMode.Private);
-            DeviceAddress = _prefs.GetString("bt.address", "");
-            AutoConnect = _prefs.GetBoolean("bt.autoconnect", true);
-            PlanterEnabled = _prefs.GetBoolean("planter.enabled", false);
-            PlanterAddress = _prefs.GetString("planter.address", "");
-            PlanterName = _prefs.GetString("planter.name", "");
-            NtripEnabled = _prefs.GetBoolean("ntrip.enabled", false);
-            NtripHost = _prefs.GetString("ntrip.host", "");
-            NtripPort = _prefs.GetString("ntrip.port", "2101");
-            NtripMount = _prefs.GetString("ntrip.mount", "");
-            NtripUser = _prefs.GetString("ntrip.user", "");
-            NtripPassword = _prefs.GetString("ntrip.password", "");
-            NtripGgaSeconds = _prefs.GetString("ntrip.gga", "10");
-            ToolWidth = _prefs.GetString("tool.width", "6.0");
-            ToolOverlap = _prefs.GetString("tool.overlap", "0.0");
-            ShowRawLog = _prefs.GetBoolean("ui.rawlog", false);
-            Language = _prefs.GetString("ui.language", Tr.System);
-            DayColours = _prefs.GetBoolean("ui.dayColours", false);
-            HeadlandWidth = _prefs.GetString("headland.width", "0");
-            AutoHeadland = _prefs.GetBoolean("headland.auto", true);
+            DeviceAddress = Str("bt.address", "");
+            AutoConnect = Bool("bt.autoconnect", true);
+            PlanterEnabled = Bool("planter.enabled", false);
+            PlanterAddress = Str("planter.address", "");
+            PlanterName = Str("planter.name", "");
+            NtripEnabled = Bool("ntrip.enabled", false);
+            NtripHost = Str("ntrip.host", "");
+            NtripPort = Str("ntrip.port", "2101");
+            NtripMount = Str("ntrip.mount", "");
+            NtripUser = Str("ntrip.user", "");
+            NtripPassword = Str("ntrip.password", "");
+            NtripGgaSeconds = Str("ntrip.gga", "10");
+            ToolWidth = Str("tool.width", "6.0");
+            ToolOverlap = Str("tool.overlap", "0.0");
+            ShowRawLog = Bool("ui.rawlog", false);
+            Language = Str("ui.language", Tr.System);
+            DayColours = Bool("ui.dayColours", false);
+            HeadlandWidth = Str("headland.width", "0");
+            AutoHeadland = Bool("headland.auto", true);
             foreach (AgOpenGPS.Mobile.Core.AlertKind k in (AgOpenGPS.Mobile.Core.AlertKind[])System.Enum.GetValues(typeof(AgOpenGPS.Mobile.Core.AlertKind)))
-                if (_prefs.GetBoolean("alert." + k, k != AgOpenGPS.Mobile.Core.AlertKind.OffLine)) Alerts.Add(k);
-            AlertEdgeMeters = _prefs.GetString("alert.edgeMeters", "5");
-            AlertOffLineCm = _prefs.GetString("alert.offLineCm", "20");
-            RecordCoverage = _prefs.GetBoolean("coverage.record", true);
-            AntennaHeight = _prefs.GetString("vehicle.antennaHeight", "0");
-            AntennaForward = _prefs.GetString("vehicle.antennaForward", "0");
-            AntennaRight = _prefs.GetString("vehicle.antennaRight", "0");
-            ToolBehind = _prefs.GetString("tool.behind", "0");
-            ToolRight = _prefs.GetString("tool.right", "0");
-            Wheelbase = _prefs.GetString("vehicle.wheelbase", "3.0");
-            NudgeStepCm = _prefs.GetString("guidance.nudgeCm", "5");
-            UseSimulator = _prefs.GetBoolean("sim.enabled", false);
-            SimLatitude = _prefs.GetString("sim.lat", "");
-            SimLongitude = _prefs.GetString("sim.lon", "");
-            ShowMap = _prefs.GetBoolean("map.show", true);
-            MapUrl = _prefs.GetString("map.url", AgOpenGPS.Mobile.Core.Guidance.MapTiles.DefaultUrl);
-            MapMaxZoom = _prefs.GetString("map.maxZoom", AgOpenGPS.Mobile.Core.Guidance.MapTiles.MaxZoom.ToString(Inv));
-            MapAttribution = _prefs.GetString("map.attribution", AgOpenGPS.Mobile.Core.Guidance.MapTiles.DefaultAttribution);
-            ShowCoverage = _prefs.GetBoolean("coverage.show", true);
+                if (Bool("alert." + k, k != AgOpenGPS.Mobile.Core.AlertKind.OffLine)) Alerts.Add(k);
+            AlertEdgeMeters = Str("alert.edgeMeters", "5");
+            AlertOffLineCm = Str("alert.offLineCm", "20");
+            RecordCoverage = Bool("coverage.record", true);
+            AntennaHeight = Str("vehicle.antennaHeight", "0");
+            AntennaForward = Str("vehicle.antennaForward", "0");
+            AntennaRight = Str("vehicle.antennaRight", "0");
+            ToolBehind = Str("tool.behind", "0");
+            ToolRight = Str("tool.right", "0");
+            Wheelbase = Str("vehicle.wheelbase", "3.0");
+            NudgeStepCm = Str("guidance.nudgeCm", "5");
+            UseSimulator = Bool("sim.enabled", false);
+            SimLatitude = Str("sim.lat", "");
+            SimLongitude = Str("sim.lon", "");
+            ShowMap = Bool("map.show", true);
+            MapUrl = Str("map.url", AgOpenGPS.Mobile.Core.Guidance.MapTiles.DefaultUrl);
+            MapMaxZoom = Str("map.maxZoom", AgOpenGPS.Mobile.Core.Guidance.MapTiles.MaxZoom.ToString(Inv));
+            MapAttribution = Str("map.attribution", AgOpenGPS.Mobile.Core.Guidance.MapTiles.DefaultAttribution);
+            ShowCoverage = Bool("coverage.show", true);
         }
 
         public string DeviceAddress;
@@ -75,14 +75,45 @@ namespace AgOpenGPS.Droid
         public double HeadlandWidthMeters => ParseMeters(HeadlandWidth, 0);
 
         /// <summary>All settings as stored, for a backup. The paired Bluetooth device is left out: it belongs to this tablet.</summary>
+        /// <summary>Keys read as switches (on/off), so a backup's "True"/"False" text goes back in as a switch.</summary>
+        private static readonly System.Collections.Generic.HashSet<string> BoolKeys = new System.Collections.Generic.HashSet<string>();
+
+        /// <summary>
+        /// A switch. Also reads one stored as the text "True"/"False" (older backups did that) instead
+        /// of crashing, and stores it back as a switch.
+        /// </summary>
+        private bool Bool(string key, bool fallback)
+        {
+            lock (BoolKeys) BoolKeys.Add(key);
+            try { return _prefs.GetBoolean(key, fallback); }
+            catch (Java.Lang.ClassCastException)
+            {
+                bool value = bool.TryParse(Raw(key), out bool b) ? b : fallback;
+                _prefs.Edit().PutBoolean(key, value).Commit();
+                return value;
+            }
+        }
+
+        /// <summary>A text setting; one stored as another type is read as its text.</summary>
+        private string Str(string key, string fallback)
+        {
+            try { return _prefs.GetString(key, fallback); }
+            catch (Java.Lang.ClassCastException) { return Raw(key) ?? fallback; }
+        }
+
+        private string Raw(string key)
+            => _prefs.All != null && _prefs.All.TryGetValue(key, out object v) && v != null ? System.Convert.ToString(v, Inv) : null;
+
         public System.Collections.Generic.IDictionary<string, object> ExportAll()
         {
             var d = new System.Collections.Generic.Dictionary<string, object>();
             foreach (var kv in _prefs.All)
             {
                 if (kv.Key == "bt.address") continue;
-                if (kv.Value is Java.Lang.Boolean jb) d[kv.Key] = jb.BooleanValue();
-                else if (kv.Value != null) d[kv.Key] = kv.Value.ToString();
+                // Switches come out of Android as .NET bool (or Java Boolean): keep them switches, not text.
+                if (kv.Value is bool b) d[kv.Key] = b;
+                else if (kv.Value is Java.Lang.Boolean jb) d[kv.Key] = jb.BooleanValue();
+                else if (kv.Value != null) d[kv.Key] = System.Convert.ToString(kv.Value, Inv);
             }
             return d;
         }
@@ -94,8 +125,11 @@ namespace AgOpenGPS.Droid
             foreach (var kv in values)
             {
                 if (kv.Key == "bt.address") continue;
+                bool isSwitch;
+                lock (BoolKeys) isSwitch = BoolKeys.Contains(kv.Key);
                 if (kv.Value is bool b) e.PutBoolean(kv.Key, b);
-                else if (kv.Value is string s) e.PutString(kv.Key, s);
+                else if (kv.Value is string s && isSwitch && bool.TryParse(s, out bool sb)) e.PutBoolean(kv.Key, sb); // older backups
+                else if (kv.Value is string s2) e.PutString(kv.Key, s2);
             }
             e.Commit();
         }
