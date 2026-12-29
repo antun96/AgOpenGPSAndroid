@@ -572,6 +572,7 @@ namespace AgOpenGPS.Droid
         public static void UseLine(AbLine line)
         {
             Lines.SetActive(line?.Id);
+            if (line != null) Guidance.Contour = false; // a line replaces contour guidance
             Guidance.SetActiveLine(line == null ? null : Lines.Active);
         }
 

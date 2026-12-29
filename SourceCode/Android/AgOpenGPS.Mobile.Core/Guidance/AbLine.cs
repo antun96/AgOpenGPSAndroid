@@ -9,6 +9,12 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         Straight,
         /// <summary>The path driven from A to B (AgOpenGPS "AB Curve"), for fields without a straight edge.</summary>
         Curve,
+        /// <summary>A closed loop just inside the field boundary; passes go round and round inwards.</summary>
+        Boundary,
+        /// <summary>A circle round a centre-pivot (A = centre, B = a point on the circle); passes are rings.</summary>
+        Pivot,
+        /// <summary>A recorded route to drive again exactly: one pass, no parallels.</summary>
+        Path,
     }
 
     public sealed class TrackPoint
@@ -51,6 +57,23 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public int TramFirst { get; set; }
         public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>The line closes on itself (boundary loop, pivot circle).</summary>
+        public bool IsClosed => Kind == LineKind.Boundary || Kind == LineKind.Pivot;
+
+        /// <summary>Only the line itself is driven, no parallel passes (a recorded route).</summary>
+        public bool SinglePass => Kind == LineKind.Path;
+
+        /// <summary>Radius of a pivot circle, metres (distance A to B); 0 for other lines.</summary>
+        public double PivotRadius
+        {
+            get
+            {
+                if (Kind != LineKind.Pivot) return 0;
+                LocalPlane plane = CreatePlane();
+                return plane.ToLocal(LatitudeB, LongitudeB).DistanceTo(new GeoPoint(0, 0));
+            }
+        }
+
         /// <summary>A plane with point A as origin: the most accurate one for this line.</summary>
         public LocalPlane CreatePlane() => new LocalPlane(LatitudeA, LongitudeA);
 
@@ -58,7 +81,20 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public List<GeoPoint> ToLocal(LocalPlane plane)
         {
             var list = new List<GeoPoint>();
-            if (Kind == LineKind.Curve && Points != null && Points.Count >= 2)
+            if (Kind == LineKind.Pivot)
+            {
+                // The circle round A through B, a point every metre or so (counter-clockwise).
+                GeoPoint c = plane.ToLocal(LatitudeA, LongitudeA), b = plane.ToLocal(LatitudeB, LongitudeB);
+                double r = c.DistanceTo(b);
+                double start = Math.Atan2(b.Northing - c.Northing, b.Easting - c.Easting);
+                int n = (int)Math.Max(24, Math.Min(1440, 2 * Math.PI * r));
+                for (int i = 0; i < n; i++)
+                {
+                    double a = start + 2 * Math.PI * i / n;
+                    list.Add(new GeoPoint(c.Northing + r * Math.Sin(a), c.Easting + r * Math.Cos(a)));
+                }
+            }
+            else if (Kind != LineKind.Straight && Points != null && Points.Count >= 2)
             {
                 foreach (TrackPoint p in Points) list.Add(plane.ToLocal(p.Latitude, p.Longitude));
             }
@@ -89,6 +125,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 List<GeoPoint> pts = ToLocal(CreatePlane());
                 double len = 0;
                 for (int i = 1; i < pts.Count; i++) len += pts[i - 1].DistanceTo(pts[i]);
+                if (IsClosed && pts.Count > 2) len += pts[pts.Count - 1].DistanceTo(pts[0]);
                 return len;
             }
         }
@@ -100,15 +137,36 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         /// </summary>
         public List<GeoPoint> PassPolyline(LocalPlane plane, int pass, double width, double extend = 500)
         {
-            List<GeoPoint> pts = ToLocal(plane);
-            double offset = pass * width + NudgeMeters;
-            var result = new List<GeoPoint>(pts.Count + 2);
+            if (SinglePass) pass = 0;
+            return OffsetPolyline(ToLocal(plane), pass * width + NudgeMeters, IsClosed, extend);
+        }
 
-            for (int i = 0; i < pts.Count; i++)
+        /// <summary>
+        /// A polyline moved sideways (positive = right). An open one runs on straight by
+        /// <paramref name="extend"/> metres at both ends; a closed one gets about 60 m of itself
+        /// added before and after the seam, so the steering look-ahead runs on round the loop.
+        /// </summary>
+        public static List<GeoPoint> OffsetPolyline(List<GeoPoint> pts, double offset, bool closed, double extend = 500)
+        {
+            int n = pts.Count;
+            var result = new List<GeoPoint>(n + 2);
+            for (int i = 0; i < n; i++)
             {
-                GeoPoint? prev = i > 0 ? pts[i - 1] : (GeoPoint?)null;
-                GeoPoint? next = i < pts.Count - 1 ? pts[i + 1] : (GeoPoint?)null;
+                GeoPoint? prev = i > 0 ? pts[i - 1] : closed ? pts[n - 1] : (GeoPoint?)null;
+                GeoPoint? next = i < n - 1 ? pts[i + 1] : closed ? pts[0] : (GeoPoint?)null;
                 result.Add(Geometry.OffsetPoint(pts[i], prev, next, offset));
+            }
+            if (closed && n >= 3)
+            {
+                var head = new List<GeoPoint>();
+                double run = 0;
+                for (int i = n - 1; i > 0 && run < 60; i--) { head.Insert(0, result[i]); run += result[i].DistanceTo(result[i - 1]); }
+                var tail = new List<GeoPoint>();
+                run = 0;
+                for (int i = 0; i < n - 1 && run < 60; i++) { tail.Add(result[i]); run += result[i].DistanceTo(result[i + 1]); }
+                result.InsertRange(0, head);
+                result.AddRange(tail);
+                return result;
             }
 
             if (result.Count >= 2 && extend > 0)
@@ -165,7 +223,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         /// <param name="passWidth">Working width in metres (implement width minus overlap).</param>
         public static AbGuidanceResult Compute(AbLine line, LocalPlane plane, GeoPoint vehicle, double vehicleHeading, double passWidth)
         {
-            return Compute(line.ToLocal(plane), vehicle, vehicleHeading, passWidth, line.NudgeMeters);
+            return Compute(line.ToLocal(plane), vehicle, vehicleHeading, passWidth, line.NudgeMeters, line.IsClosed, line.SinglePass);
         }
 
         /// <summary>
@@ -174,11 +232,31 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         /// line, so passes on a curve are its true parallels as long as the curve radius is
         /// larger than their distance from it.
         /// </summary>
+        /// <param name="closed">The line closes on itself: the last point joins the first, nothing runs on beyond the ends.</param>
+        /// <param name="singlePass">Only the line itself (a recorded route): no passes, and where the route
+        /// crosses itself the leg going the way the vehicle drives is followed.</param>
         public static AbGuidanceResult Compute(IReadOnlyList<GeoPoint> pts, GeoPoint vehicle, double vehicleHeading, double passWidth,
-            double nudge = 0)
+            double nudge = 0, bool closed = false, bool singlePass = false)
         {
             if (pts == null || pts.Count < 2) throw new ArgumentException("A line needs two points", nameof(pts));
+            if (closed && pts.Count >= 3)
+            {
+                var ring = new List<GeoPoint>(pts) { pts[0] };
+                pts = ring;
+            }
+            if (singlePass && !double.IsNaN(vehicleHeading))
+            {
+                // Legs going the other way (where the route doubles back or crosses) are left out.
+                AbGuidanceResult same = ComputeCore(pts, vehicle, vehicleHeading, 0, nudge, closed, vehicleHeading);
+                if (same != null) return same;
+            }
+            return ComputeCore(pts, vehicle, vehicleHeading, singlePass ? 0 : passWidth, nudge, closed, double.NaN)
+                ?? throw new ArgumentException("All points of the line are the same", nameof(pts));
+        }
 
+        private static AbGuidanceResult ComputeCore(IReadOnlyList<GeoPoint> pts, GeoPoint vehicle, double vehicleHeading, double passWidth,
+            double nudge, bool closed, double onlyHeading)
+        {
             double bestDist2 = double.MaxValue, bestRight = 0, bestAlong = 0, segHeading = 0;
             double cumulative = 0;
             bool found = false;
@@ -195,8 +273,14 @@ namespace AgOpenGPS.Mobile.Core.Guidance
 
                 double t = re * ue + rn * un;
                 double tc = t;
-                if (i > 0 && tc < 0) tc = 0;             // only the first segment runs on before A
-                if (i < last && tc > len) tc = len;      // only the last one runs on after B
+                if ((i > 0 || closed) && tc < 0) tc = 0;           // only the first segment runs on before A
+                if ((i < last || closed) && tc > len) tc = len;    // only the last one runs on after B
+                if (!double.IsNaN(onlyHeading)
+                    && Math.Abs(LocalPlane.AngleDiff(onlyHeading, LocalPlane.Wrap360(LocalPlane.ToDeg(Math.Atan2(ue, un))))) > 100)
+                {
+                    cumulative += len;
+                    continue;
+                }
                 double pe = a.Easting + ue * tc, pn = a.Northing + un * tc;
                 double d2 = (vehicle.Easting - pe) * (vehicle.Easting - pe) + (vehicle.Northing - pn) * (vehicle.Northing - pn);
 
@@ -212,7 +296,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 }
                 cumulative += len;
             }
-            if (!found) throw new ArgumentException("All points of the line are the same", nameof(pts));
+            if (!found) return null;
 
             bestRight -= nudge; // measure from the nudged line
             int pass = 0;

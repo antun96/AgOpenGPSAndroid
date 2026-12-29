@@ -447,7 +447,7 @@ namespace AgOpenGPS.Droid
                 Text(fieldName, 17, true);
                 foreach (AbLine l in group)
                 {
-                    string kind = l.Kind == LineKind.Curve ? Tr.T("Curve") : Tr.T("Straight");
+                    string kind = MainActivity.KindName(l);
                     string nudge = l.NudgeMeters == 0 ? "" : "   " + Tr.F("nudged {0:+0;-0} cm", l.NudgeMeters * 100);
                     Row((l.Id == active ? "▶ " : "") + l.Name, kind + nudge, () => EditLine(l, field));
                 }

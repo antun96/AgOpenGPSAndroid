@@ -25,6 +25,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
     {
         public string Name, Kind, Key, FieldName, LineKind;
         public double Nudge;
+        public int TramEvery, TramFirst;
     }
 
     /// <summary>
@@ -85,11 +86,16 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 if (owner == null && fields.Count == 1) owner = fields[0];
                 if (owner == null) continue;
 
-                bool curve = info.LineKind == "curve" && pts.Count > 2;
+                LineKind kind = info.LineKind == "curve" ? LineKind.Curve : info.LineKind == "boundary" ? LineKind.Boundary
+                    : info.LineKind == "pivot" ? LineKind.Pivot : info.LineKind == "path" ? LineKind.Path : LineKind.Straight;
+                if (kind != LineKind.Straight && kind != LineKind.Pivot && pts.Count <= 2) kind = LineKind.Straight;
+                bool curve = kind != LineKind.Straight && kind != LineKind.Pivot;
                 owner.Lines.Add(new AbLine
                 {
                     Name = string.IsNullOrWhiteSpace(info.Name) ? "AB " + (owner.Lines.Count + 1) : info.Name,
-                    Kind = curve ? LineKind.Curve : LineKind.Straight,
+                    Kind = kind,
+                    TramEvery = info.TramEvery,
+                    TramFirst = info.TramFirst,
                     LatitudeA = pts[0].Latitude,
                     LongitudeA = pts[0].Longitude,
                     LatitudeB = pts[pts.Count - 1].Latitude,
@@ -128,6 +134,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                         fi.FieldName = Str(props, "field");
                         fi.LineKind = Str(props, "lineKind");
                         if (props.TryGetProperty("nudge_m", out JsonElement nudge) && nudge.ValueKind == JsonValueKind.Number) fi.Nudge = nudge.GetDouble();
+                        if (props.TryGetProperty("tram_every", out JsonElement te) && te.ValueKind == JsonValueKind.Number) fi.TramEvery = te.GetInt32();
+                        if (props.TryGetProperty("tram_first", out JsonElement tf) && tf.ValueKind == JsonValueKind.Number) fi.TramFirst = tf.GetInt32();
                     }
                     bool hasGeometry = e.TryGetProperty("geometry", out JsonElement geom) && geom.ValueKind == JsonValueKind.Object;
                     if (hasGeometry) ReadGeoJsonObject(geom, fi, list, lines);

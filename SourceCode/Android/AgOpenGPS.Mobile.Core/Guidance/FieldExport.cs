@@ -88,7 +88,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             w.WriteStartObject("properties");
             w.WriteString("kind", "abline");
             w.WriteString("name", l.Name);
-            w.WriteString("lineKind", l.Kind == LineKind.Curve ? "curve" : "straight");
+            w.WriteString("lineKind", l.Kind.ToString().ToLowerInvariant()); // straight, curve, boundary, pivot (A = centre), path
+            if (l.TramEvery > 0) { w.WriteNumber("tram_every", l.TramEvery); w.WriteNumber("tram_first", l.TramFirst); }
             w.WriteString("field", f.Name);
             w.WriteString("fieldKey", f.Id);
             w.WriteNumber("nudge_m", Math.Round(l.NudgeMeters, 4));
@@ -98,7 +99,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             w.WriteStartObject("geometry");
             w.WriteString("type", "LineString");
             w.WriteStartArray("coordinates");
-            if (l.Kind == LineKind.Curve && l.Points != null && l.Points.Count >= 2)
+            if (l.Kind != LineKind.Straight && l.Kind != LineKind.Pivot && l.Points != null && l.Points.Count >= 2)
             {
                 foreach (TrackPoint p in l.Points) Position(w, p.Latitude, p.Longitude);
             }

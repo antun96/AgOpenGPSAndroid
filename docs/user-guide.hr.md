@@ -105,6 +105,13 @@ Linija se sprema u otvorenu parcelu. Prohodi su s obje strane razmaknuti za radn
 
 **Pomak**: **◀ / ▶** pomiču liniju za nekoliko cm, **Ovdje** je pomiče na trenutni položaj traktora, **Poništi pomak** je vraća.
 
+### Ostale vrste linija
+
+- **Kružna** (krugovi oko kružnog navodnjavanja): odaberite **Kružna**, pritisnite **A**, vozite barem 30 m tragom kotača navodnjavanja, pritisnite **B**. Aplikacija izračuna krug; prohodi su krugovi oko središta.
+- **Ruta** (ponovna vožnja snimljene rute): odaberite **Ruta**, pritisnite **A**, vozite rutu sa svim okretima, pritisnite **B**. Navodi se samo sama ruta, bez usporednih prohoda.
+- **Linija uz među**: jedan dodir napravi liniju oko otvorene parcele, pola prohoda unutar ruba. Prohodi idu u krug prema unutra.
+- **Kontura**: linija nije potrebna. Pritisnite **Kontura: ISKLJ.** da je uključite, vozite prvi prohod s uključenim Radom. Kad se okrenete (ili se Rad isključi na uvrtinama), navođenje prati taj prohod jednu širinu dalje, i tako sa svakim novim prohodom. Odabir linije isključuje konturu.
+
 ### Tehnološki tragovi
 
 Za prskalicu sijačica ostavlja tragove kotača svakih nekoliko prohoda. Postavljaju se za svaku liniju: **Linije...**, gumb **⋮** linije, **Tehnološki tragovi...**.

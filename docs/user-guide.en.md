@@ -105,6 +105,13 @@ The line is saved in the open field. Passes lie one working width apart on both 
 
 **Nudge**: **◀ / ▶** move the line a few cm, **Snap** moves it to where the tractor is now, **Reset nudge** puts it back.
 
+### Other line types
+
+- **Pivot** (circles round a centre-pivot): choose **Pivot**, press **A**, drive at least 30 m along the pivot's wheel track, press **B**. The app fits the circle; the passes are rings round the centre.
+- **Route** (drive a recorded route again): choose **Route**, press **A**, drive the route with all its turns, press **B**. Only the route itself is guided, no parallel passes.
+- **Line along the boundary**: one tap makes a line round the open field, half a pass inside the edge. The passes go round and round inwards.
+- **Contour**: no line needed. Press **Contour: OFF** to switch it on, drive the first pass with Work on. When you turn round (or Work goes off at the headland), guidance follows that pass one width over, and so on with each new pass. Choosing a line switches contour off.
+
 ### Tramlines
 
 For the sprayer, the seed drill leaves wheel tracks every few passes. Set them per line: **Lines...**, the line's **⋮**, **Tramlines...**.

@@ -726,6 +726,28 @@ namespace AgOpenGPS.Droid
             ["A tramline needs at least every 2nd pass"] = "Trag mora biti barem svaki 2. prohod",
             ["Tramlines: every {0}th pass, the first at pass {1}"] = "Tehnološki tragovi: svaki {0}. prohod, prvi na prohodu {1}",
             ["TRAMLINE PASS"] = "PROHOD S TRAGOM",
+            // Line types
+            ["A set. Drive along the pivot's wheel track for at least 30 m, then press B"] = "A postavljen. Vozite tragom kotača navodnjavanja barem 30 m, zatim pritisnite B",
+            ["A set. Drive the route, turns and all, then press B"] = "A postavljen. Vozite rutu, sa svim okretima, zatim pritisnite B",
+            ["Contour"] = "Kontura",
+            ["Contour: OFF"] = "Kontura: ISKLJ.",
+            ["Contour: ON"] = "Kontura: UKLJ.",
+            ["Contour: drive the first pass with Work on ({0:0} m)"] = "Kontura: vozite prvi prohod s uključenim Radom ({0:0} m)",
+            ["Contour: drive the first pass with Work on. After you turn round, guidance follows it one width over."] = "Kontura: vozite prvi prohod s uključenim Radom. Nakon okretanja navođenje ga prati jednu širinu dalje.",
+            ["Contour: following the last pass; this one {0:0} m"] = "Kontura: prati zadnji prohod; ovaj {0:0} m",
+            ["Drive at least 30 m along the circle before setting B"] = "Odvezite barem 30 m po krugu prije postavljanja točke B",
+            ["Line along the boundary"] = "Linija uz među",
+            ["Pivot"] = "Kružna",
+            ["Recording the pivot circle: {0:0} m driven"] = "Snimanje kruga navodnjavanja: {0:0} m",
+            ["Recording the route: {0:0} m driven"] = "Snimanje rute: {0:0} m",
+            ["Route"] = "Ruta",
+            ["That was not a circle: drive along the pivot's wheel track, then press B"] = "To nije bio krug: vozite tragom kotača navodnjavanja, zatim pritisnite B",
+            ["Without A and B"] = "Bez A i B",
+            ["along the boundary"] = "uz među",
+            ["pivot, radius {0:0} m"] = "kružna, polumjer {0:0} m",
+            ["recorded path"] = "snimljena ruta",
+            ["tramlines every {0}"] = "tragovi svakih {0}",
+            ["{0}: round the field, {1:0} m. Passes go inwards round by round."] = "{0}: oko parcele, {1:0} m. Prohodi idu prema unutra krug po krug.",
 };
     }
 }

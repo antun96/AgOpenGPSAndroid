@@ -205,3 +205,37 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         }
     }
 }
+
+namespace AgOpenGPS.Mobile.Core.Guidance
+{
+    /// <summary>Lines made from a field rather than driven.</summary>
+    public static class FieldLines
+    {
+        /// <summary>
+        /// A loop just inside the boundary: the boundary's corners moved half a pass width inwards,
+        /// so the first round is the pass along the edge. Null without a boundary.
+        /// </summary>
+        public static AbLine AlongBoundary(Field field, double passWidth, string name)
+        {
+            if (field == null || !field.HasBoundary) return null;
+            LocalPlane plane = field.CreatePlane();
+            List<GeoPoint> corners = HeadlandBuilder.Simplify(field.BoundaryLocal(plane), 0.3);
+            List<GeoPoint> loop = FieldShape.Grow(corners, -Math.Max(0.1, passWidth) / 2);
+            if (loop.Count < 3) return null;
+            var pts = loop.Select(p =>
+            {
+                plane.ToWgs84(p, out double lat, out double lon);
+                return new TrackPoint(lat, lon);
+            }).ToList();
+            return new AbLine
+            {
+                Name = name,
+                Kind = LineKind.Boundary,
+                FieldId = field.Id,
+                Points = pts,
+                LatitudeA = pts[0].Latitude, LongitudeA = pts[0].Longitude,
+                LatitudeB = pts[1].Latitude, LongitudeB = pts[1].Longitude,
+            };
+        }
+    }
+}

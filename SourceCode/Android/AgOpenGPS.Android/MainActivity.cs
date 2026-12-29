@@ -63,7 +63,7 @@ namespace AgOpenGPS.Droid
         private CompassView _compass;
         private TextView _simSpeed;
         private Button _simAuto;
-        private Button _connect, _work, _field, _boundary, _cancelBoundary, _straight, _curve, _a, _b, _cancel;
+        private Button _connect, _work, _field, _boundary, _cancelBoundary, _straight, _curve, _pivot, _path, _contour, _a, _b, _cancel;
         private GuidanceView _view;
 
         protected override void OnCreate(Bundle savedInstanceState)
@@ -858,8 +858,10 @@ namespace AgOpenGPS.Droid
                 Toast_(Tr.T("No position yet"));
                 return;
             }
-            Toast_(_kind == LineKind.Curve
-                ? Tr.T("A set. Drive along the edge, then press B")
+            if (AppState.Guidance.Contour) SetContour(false); // a line replaces contour guidance
+            Toast_(_kind == LineKind.Curve ? Tr.T("A set. Drive along the edge, then press B")
+                : _kind == LineKind.Pivot ? Tr.T("A set. Drive along the pivot's wheel track for at least 30 m, then press B")
+                : _kind == LineKind.Path ? Tr.T("A set. Drive the route, turns and all, then press B")
                 : Tr.T("A set. Drive straight along the edge, then press B"), true);
         }
 
@@ -869,7 +871,7 @@ namespace AgOpenGPS.Droid
             AbLine line = AppState.Guidance.SetB(AppState.Lines.NextName(fieldId), out string error);
             if (line == null)
             {
-                Toast_(error, true);
+                Toast_(Tr.T(error), true);
                 return;
             }
             line.FieldId = fieldId;
@@ -883,6 +885,46 @@ namespace AgOpenGPS.Droid
             _kind = kind;
             _straight.Alpha = kind == LineKind.Straight ? 1f : 0.45f;
             _curve.Alpha = kind == LineKind.Curve ? 1f : 0.45f;
+            _pivot.Alpha = kind == LineKind.Pivot ? 1f : 0.45f;
+            _path.Alpha = kind == LineKind.Path ? 1f : 0.45f;
+        }
+
+        /// <summary>"curve", "pivot 150 m"... for line lists.</summary>
+        public static string KindName(AbLine l)
+        {
+            switch (l.Kind)
+            {
+                case LineKind.Curve: return Tr.T("curve");
+                case LineKind.Boundary: return Tr.T("along the boundary");
+                case LineKind.Pivot: return Tr.F("pivot, radius {0:0} m", l.PivotRadius);
+                case LineKind.Path: return Tr.T("recorded path");
+                default: return Tr.T("straight");
+            }
+        }
+
+        /// <summary>A line that runs round the open field just inside its boundary.</summary>
+        private void MakeBoundaryLine()
+        {
+            Field field = AppState.Fields.Active;
+            if (field == null || !field.HasBoundary)
+            {
+                Toast_(Tr.T("Open a field with a boundary first"));
+                return;
+            }
+            AbLine line = FieldLines.AlongBoundary(field, AppState.Settings.WorkingWidthMeters, AppState.Lines.NextName(field.Id));
+            if (line == null) return;
+            if (AppState.Guidance.Contour) SetContour(false);
+            AppState.Lines.Add(line, makeActive: true);
+            AppState.UseLine(line);
+            Toast_(string.Format(Inv, Tr.T("{0}: round the field, {1:0} m. Passes go inwards round by round."), line.Name, line.LengthMeters), true);
+        }
+
+        /// <summary>Contour guidance on or off. On, the line in use is put away: guidance follows the last pass driven.</summary>
+        private void SetContour(bool on)
+        {
+            if (on && AppState.Guidance.ActiveLine != null) AppState.UseLine(null);
+            AppState.Guidance.Contour = on;
+            if (on) Toast_(Tr.T("Contour: drive the first pass with Work on. After you turn round, guidance follows it one width over."), true);
         }
 
         /// <summary>Tramlines of a line: every N passes (or from the sprayer width) and which pass has the first one.</summary>
@@ -964,7 +1006,9 @@ namespace AgOpenGPS.Droid
             foreach (AbLine l in lines)
             {
                 bool inUse = active != null && l.Id == active.Id;
-                string details = string.Format(Inv, "{0} · {1:0} m · {2:0}°", l.Kind == LineKind.Curve ? Tr.T("curve") : Tr.T("straight"), l.LengthMeters, l.HeadingDegrees);
+                string details = string.Format(Inv, "{0} · {1:0} m", KindName(l), l.LengthMeters)
+                    + (l.Kind == LineKind.Straight ? string.Format(Inv, " · {0:0}°", l.HeadingDegrees) : "")
+                    + (l.TramEvery > 0 ? " · " + Tr.F("tramlines every {0}", l.TramEvery) : "");
                 var menu = new List<(string, Action, bool)>
                 {
                     (Tr.T("Use this line"), () => AppState.UseLine(l), false),
@@ -1120,10 +1164,11 @@ namespace AgOpenGPS.Droid
                 double abs = Math.Abs(r.CrossTrackMeters * 100.0);
                 _xte.Text = FormatOffset(r.CrossTrackMeters);
                 _xte.SetTextColor(Color.ParseColor(!rtk ? "#90A4AE" : abs < 5 ? "#66BB6A" : abs < 15 ? "#FFCA28" : "#EF5350"));
+                double nudge = g.ActiveLine?.NudgeMeters ?? 0;
                 _lineInfo.Text = string.Format(Inv, Tr.T("{0}   pass {1}   {2:0.0}°{3}{4}"),
-                    g.ActiveLine.Name, r.Pass, r.TravelLineHeading,
+                    g.ActiveLine?.Name ?? Tr.T("Contour"), r.Pass, r.TravelLineHeading,
                     double.IsNaN(r.HeadingErrorDegrees) ? "" : string.Format(Inv, Tr.T("   heading err {0:+0.0;-0.0}°"), r.HeadingErrorDegrees),
-                    g.ActiveLine.NudgeMeters == 0 ? "" : string.Format(Inv, Tr.T("   nudged {0:+0;-0} cm"), g.ActiveLine.NudgeMeters * 100))
+                    nudge == 0 ? "" : string.Format(Inv, Tr.T("   nudged {0:+0;-0} cm"), nudge * 100))
                     + (g.OnTramline ? "   " + Tr.T("TRAMLINE PASS") : "");
             }
             else
@@ -1189,10 +1234,22 @@ namespace AgOpenGPS.Droid
             }
             else if (g.Recording)
             {
-                _recordInfo.Text = Tr.F(g.RecordingKind == LineKind.Curve ? Tr.T("Recording curve: {0:0} m from A") : Tr.T("Recording line: {0:0} m from A"),
-                    double.IsNaN(g.RecordedMeters) ? 0 : g.RecordedMeters);
+                string what = g.RecordingKind == LineKind.Curve ? "Recording curve: {0:0} m from A"
+                    : g.RecordingKind == LineKind.Pivot ? "Recording the pivot circle: {0:0} m driven"
+                    : g.RecordingKind == LineKind.Path ? "Recording the route: {0:0} m driven"
+                    : "Recording line: {0:0} m from A";
+                _recordInfo.Text = Tr.F(what, double.IsNaN(g.RecordedMeters) ? 0 : g.RecordedMeters);
+            }
+            else if (AppState.Guidance.Contour)
+            {
+                var (nowM, hasPass) = AppState.Guidance.ContourState;
+                _recordInfo.Text = hasPass ? Tr.F("Contour: following the last pass; this one {0:0} m", nowM)
+                    : Tr.F("Contour: drive the first pass with Work on ({0:0} m)", nowM);
             }
             else _recordInfo.Text = "";
+            _contour.Text = AppState.Guidance.Contour ? Tr.T("Contour: ON") : Tr.T("Contour: OFF");
+            _contour.SetBackgroundColor(Color.ParseColor(AppState.Guidance.Contour ? "#1565C0" : "#E0E0E0"));
+            _contour.SetTextColor(AppState.Guidance.Contour ? Color.White : Color.ParseColor("#212121"));
             if (_editor != null) RenderEditor();
         }
 
@@ -1550,6 +1607,12 @@ namespace AgOpenGPS.Droid
             kinds.AddView(_straight, Ui.Weight(1));
             kinds.AddView(_curve, Ui.Weight(1));
             panel.AddView(kinds);
+            var kinds2 = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+            _pivot = Ui.Button(this, Tr.T("Pivot"), () => SetKind(LineKind.Pivot), 48);
+            _path = Ui.Button(this, Tr.T("Route"), () => SetKind(LineKind.Path), 48);
+            kinds2.AddView(_pivot, Ui.Weight(1));
+            kinds2.AddView(_path, Ui.Weight(1));
+            panel.AddView(kinds2);
 
             var ab = new LinearLayout(this) { Orientation = Orientation.Horizontal };
             _a = Ui.Button(this, "A", OnAClicked, 88);
@@ -1561,6 +1624,10 @@ namespace AgOpenGPS.Droid
             panel.AddView(ab);
             _cancel = Ui.Button(this, Tr.T("Cancel line"), () => AppState.Guidance.CancelAb(), 44);
             panel.AddView(_cancel);
+            panel.AddView(Label(Tr.T("Without A and B")));
+            panel.AddView(Ui.Button(this, Tr.T("Line along the boundary"), MakeBoundaryLine, 48));
+            _contour = Ui.Button(this, Tr.T("Contour: OFF"), () => SetContour(!AppState.Guidance.Contour), 48);
+            panel.AddView(_contour);
             panel.AddView(Label(Tr.T("Saved lines")));
             panel.AddView(Ui.Button(this, Tr.T("Lines..."), ShowLines, 56));
 

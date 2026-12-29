@@ -610,7 +610,7 @@ namespace AgOpenGPS.Droid
             if (Map != null && !string.IsNullOrEmpty(MapAttribution))
                 canvas.DrawText(MapAttribution, Width - 6 * _density, Height - 6 * _density, _attribution);
 
-            if (s.ActiveLine == null && !s.Recording && !s.RecordingBoundary && s.Boundary.Count < 3 && Editor == null)
+            if (s.ActiveLine == null && !s.ContourGuidance && !s.Recording && !s.RecordingBoundary && s.Boundary.Count < 3 && Editor == null)
                 canvas.DrawText(Tr.T("No line: press A, drive, press B"), Width / 2f, Height * 0.2f, _hint);
 
             // Scale: the width of the view in metres.
