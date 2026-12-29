@@ -38,7 +38,7 @@ namespace AgOpenGPS.Droid
 
         private Spinner _devices;
         private Spinner _language, _colours;
-        private EditText _headlandWidth;
+        private EditText _headlandWidth, _tramTrack;
         private CheckBox _autoHeadland;
         private bool _skipSave; // after a restore: the fields on screen still hold the old values
         private static readonly string[] LanguageCodes = { Tr.System, Tr.English, Tr.Croatian };
@@ -113,6 +113,7 @@ namespace AgOpenGPS.Droid
             s.AlertEdgeMeters = _alertEdge.Text.Trim();
             s.AlertOffLineCm = _alertOffLine.Text.Trim();
             s.HeadlandWidth = _headlandWidth.Text.Trim();
+            s.TramTrack = _tramTrack.Text.Trim();
             s.AutoHeadland = _autoHeadland.Checked;
             s.DayColours = _colours.SelectedItemPosition == 1;
             if (s.RecordCoverage && !_recordCoverage.Checked) AppState.SetWorking(false); // switched off: stop and save
@@ -170,6 +171,7 @@ namespace AgOpenGPS.Droid
             _alertEdge.Text = s.AlertEdgeMeters;
             _alertOffLine.Text = s.AlertOffLineCm;
             _headlandWidth.Text = s.HeadlandWidth;
+            _tramTrack.Text = s.TramTrack;
             _autoHeadland.Checked = s.AutoHeadland;
             Task.Run(() =>
             {
@@ -579,7 +581,7 @@ namespace AgOpenGPS.Droid
                 return pg;
             }
             // The menu order.
-            foreach (string name in new[] { "General", "Receiver", "NTRIP", "Planter monitor", "Implement", "Vehicle", "Headland", "Map", "Sound alerts", "Simulator", "Backup", "Diagnostics" })
+            foreach (string name in new[] { "General", "Receiver", "NTRIP", "Planter monitor", "Implement", "Vehicle", "Headland", "Tramlines", "Map", "Sound alerts", "Simulator", "Backup", "Diagnostics" })
                 Section(Tr.T(name));
             LinearLayout page;
 
@@ -638,6 +640,10 @@ namespace AgOpenGPS.Droid
             _autoHeadland = new CheckBox(this) { Text = Tr.T("Work off in the headland, on again in the main part") };
             page.AddView(_autoHeadland);
             page.AddView(Ui.Hint(this, Tr.T("Only after you switched Work on yourself; switching it off by hand ends the automatic until the next Work: ON.")));
+
+            page = Section(Tr.T("Tramlines"));
+            _tramTrack = Ui.Field(this, page, Tr.T("Sprayer wheel spacing (m)"), InputTypes.ClassNumber | InputTypes.NumberFlagDecimal);
+            page.AddView(Ui.Hint(this, Tr.T("How far apart the two wheel tracks of a tramline are drawn. Tramlines are set per line: Lines tab, Lines..., the line's ⋮ menu.")));
 
             page = Section(Tr.T("Sound alerts"));
             page.AddView(Ui.Hint(this, Tr.T("Each alert sounds once per event, on the alarm channel (also with the tablet on silent).")));

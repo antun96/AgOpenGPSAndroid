@@ -31,6 +31,7 @@ namespace AgOpenGPS.Droid
             Language = Str("ui.language", Tr.System);
             DayColours = Bool("ui.dayColours", false);
             HeadlandWidth = Str("headland.width", "0");
+            TramTrack = Str("tram.track", "1.8");
             AutoHeadland = Bool("headland.auto", true);
             foreach (AgOpenGPS.Mobile.Core.AlertKind k in (AgOpenGPS.Mobile.Core.AlertKind[])System.Enum.GetValues(typeof(AgOpenGPS.Mobile.Core.AlertKind)))
                 if (Bool("alert." + k, k != AgOpenGPS.Mobile.Core.AlertKind.OffLine)) Alerts.Add(k);
@@ -70,6 +71,9 @@ namespace AgOpenGPS.Droid
         public bool DayColours;
         /// <summary>Headland width in metres as typed; 0 = no headland.</summary>
         public string HeadlandWidth;
+        /// <summary>Wheel spacing of the sprayer (tramline tracks), metres, as typed.</summary>
+        public string TramTrack;
+        public double TramTrackMeters => ParseMeters(TramTrack, 1.8);
         /// <summary>Work off in the headland, on again in the main part.</summary>
         public bool AutoHeadland;
         public double HeadlandWidthMeters => ParseMeters(HeadlandWidth, 0);
@@ -245,6 +249,7 @@ namespace AgOpenGPS.Droid
                 .PutString("ui.language", Language)
                 .PutBoolean("ui.dayColours", DayColours)
                 .PutString("headland.width", HeadlandWidth)
+                .PutString("tram.track", TramTrack)
                 .PutBoolean("headland.auto", AutoHeadland)
                 .PutString("alert.edgeMeters", AlertEdgeMeters)
                 .PutString("alert.offLineCm", AlertOffLineCm)

@@ -708,6 +708,24 @@ namespace AgOpenGPS.Droid
             ["South-west side"] = "Jugozapadna strana",
             ["West side"] = "Zapadna strana",
             ["North-west side"] = "Sjeverozapadna strana",
+            // Tramlines
+            ["Tramlines"] = "Tehnološki tragovi",
+            ["Sprayer wheel spacing (m)"] = "Razmak kotača prskalice (m)",
+            ["How far apart the two wheel tracks of a tramline are drawn. Tramlines are set per line: Lines tab, Lines..., the line's ⋮ menu."] = "Koliko su razmaknuta dva traga kotača tehnološkog traga. Tragovi se postavljaju za svaku liniju: kartica Linije, Linije..., izbornik ⋮ linije.",
+            ["Tramlines: every {0}th pass"] = "Tehnološki tragovi: svaki {0}. prohod",
+            ["Tramlines..."] = "Tehnološki tragovi...",
+            ["Sprayer width (m)"] = "Širina prskalice (m)",
+            ["A tramline every ... passes"] = "Tehnološki trag svakih ... prohoda",
+            ["Pass of the first tramline (0 = the line itself)"] = "Prohod prvog traga (0 = sama linija)",
+            ["Passes are {0:0.##} m apart: a tramline every {1} passes."] = "Prohodi su razmaknuti {0:0.##} m: trag svakih {1} prohoda.",
+            ["The sprayer width is not a whole number of passes ({0:0.##} m apart)."] = "Širina prskalice nije cijeli broj prohoda (razmak {0:0.##} m).",
+            ["Passes are {0:0.##} m apart. With the line along the field edge, the first tramline is half a sprayer width in."] = "Prohodi su razmaknuti {0:0.##} m. Kad je linija uz rub parcele, prvi trag je pola širine prskalice prema unutra.",
+            ["Tramlines of {0}"] = "Tehnološki tragovi linije {0}",
+            ["For the sprayer: the drill leaves its wheel tracks every few passes"] = "Za prskalicu: sijačica ostavlja tragove kotača svakih nekoliko prohoda",
+            ["No tramlines"] = "Bez tragova",
+            ["A tramline needs at least every 2nd pass"] = "Trag mora biti barem svaki 2. prohod",
+            ["Tramlines: every {0}th pass, the first at pass {1}"] = "Tehnološki tragovi: svaki {0}. prohod, prvi na prohodu {1}",
+            ["TRAMLINE PASS"] = "PROHOD S TRAGOM",
 };
     }
 }

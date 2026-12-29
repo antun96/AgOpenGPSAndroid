@@ -105,6 +105,16 @@ The line is saved in the open field. Passes lie one working width apart on both 
 
 **Nudge**: **◀ / ▶** move the line a few cm, **Snap** moves it to where the tractor is now, **Reset nudge** puts it back.
 
+### Tramlines
+
+For the sprayer, the seed drill leaves wheel tracks every few passes. Set them per line: **Lines...**, the line's **⋮**, **Tramlines...**.
+
+1. Type the **sprayer width**: the app works out *a tramline every ... passes* and the first one (half a sprayer width in from the field edge, when the line runs along the edge).
+2. Change the first pass if your line is somewhere else, then **Save**.
+
+- Tramline passes show the sprayer's two wheel tracks in orange; the wheel spacing is in **Settings → Tramlines**.
+- While you drive a tramline pass, the line info shows **TRAMLINE PASS**: switch the drill's tramline control on.
+
 ## Worked area
 
 Press **Work: ON** when the implement works and **Work: OFF** at the headland. The worked ground turns green on the map (overlap red). Below the button: **worked**, **left**, **% done** and **overlap** in hectares. It is saved per field. With a boundary, it also shows **about how long** the rest will take, from the pace of the current job (or, in its first minutes, from the speed and width).

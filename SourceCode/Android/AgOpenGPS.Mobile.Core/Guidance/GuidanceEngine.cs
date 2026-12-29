@@ -67,6 +67,13 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public List<GeoPoint> Points;
     }
 
+    /// <summary>The wheel tracks of one tramline pass, on the draw plane.</summary>
+    public sealed class TramlineShape
+    {
+        public int Pass;
+        public List<GeoPoint> Left, Right;
+    }
+
     /// <summary>A snapshot for the UI.</summary>
     public sealed class GuidanceSnapshot
     {
@@ -130,6 +137,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public List<List<GeoPoint>> Holes = new List<List<GeoPoint>>();
         /// <summary>The headland lines around the obstacles, on the draw plane.</summary>
         public List<List<GeoPoint>> HoleHeadlands = new List<List<GeoPoint>>();
+        /// <summary>Tramline passes near the vehicle (wheel tracks), when the line has tramlines.</summary>
+        public List<TramlineShape> Tramlines = new List<TramlineShape>();
+        /// <summary>The pass being driven is a tramline pass.</summary>
+        public bool OnTramline;
         /// <summary>Headland width in use, metres (0 = off).</summary>
         public double HeadlandWidth;
         /// <summary>The implement is in the headland strip; null without boundary or headland.</summary>
@@ -408,6 +419,15 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             _prevCentre = c;
             _prevLeft = left;
             _prevRight = right;
+        }
+
+        private double _tramTrackWidth = 1.8;
+
+        /// <summary>Wheel spacing of the sprayer, metres: how far apart the two tramline tracks are drawn.</summary>
+        public double TramTrackWidth
+        {
+            get { lock (_lock) return _tramTrackWidth; }
+            set { lock (_lock) _tramTrackWidth = Math.Max(0.5, value); }
         }
 
         public double PassWidth
@@ -767,6 +787,18 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                             if (pass == s.Result.Pass)
                                 s.Steer = Steering.Compute(shape.Points, v, _heading.Heading, s.Result.SameDirectionAsAb,
                                     Steering.LookaheadMeters(_fix.SpeedKmh));
+                        }
+                        if (_line.TramEvery > 0)
+                        {
+                            s.OnTramline = Tramlines.IsTramline(_line, s.Result.Pass);
+                            // The tramlines within two sprayer widths each side.
+                            int reach = 2 * _line.TramEvery;
+                            for (int pass = s.Result.Pass - reach; pass <= s.Result.Pass + reach; pass++)
+                            {
+                                if (!Tramlines.IsTramline(_line, pass)) continue;
+                                var (left, right) = Tramlines.WheelTracks(_line.PassPolyline(_plane, pass, _passWidth), _tramTrackWidth);
+                                s.Tramlines.Add(new TramlineShape { Pass = pass, Left = left, Right = right });
+                            }
                         }
                     }
 

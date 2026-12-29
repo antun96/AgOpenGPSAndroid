@@ -105,6 +105,16 @@ Linija se sprema u otvorenu parcelu. Prohodi su s obje strane razmaknuti za radn
 
 **Pomak**: **◀ / ▶** pomiču liniju za nekoliko cm, **Ovdje** je pomiče na trenutni položaj traktora, **Poništi pomak** je vraća.
 
+### Tehnološki tragovi
+
+Za prskalicu sijačica ostavlja tragove kotača svakih nekoliko prohoda. Postavljaju se za svaku liniju: **Linije...**, gumb **⋮** linije, **Tehnološki tragovi...**.
+
+1. Upišite **širinu prskalice**: aplikacija izračuna *trag svakih ... prohoda* i prvi trag (pola širine prskalice od ruba parcele, kad linija ide uz rub).
+2. Promijenite prvi prohod ako je linija negdje drugdje, zatim **Spremi**.
+
+- Prohodi s tragom pokazuju dva traga kotača prskalice narančasto; razmak kotača je u **Postavke → Tehnološki tragovi**.
+- Dok vozite prohod s tragom, podaci o liniji pokazuju **PROHOD S TRAGOM**: uključite upravljanje tragovima na sijačici.
+
 ## Obrađena površina
 
 Pritisnite **Rad: UKLJ.** dok priključak radi i **Rad: ISKLJ.** na uvrtinama. Obrađeno tlo na karti postaje zeleno (preklop crveno). Ispod gumba: **obrađeno**, **preostalo**, **% gotovo** i **preklop** u hektarima. Sprema se za svaku parcelu. S međom pokazuje i **otprilike koliko će trajati** ostatak, prema tempu trenutnog posla (ili, u prvim minutama, prema brzini i širini).

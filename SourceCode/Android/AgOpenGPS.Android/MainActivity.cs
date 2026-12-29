@@ -885,6 +885,68 @@ namespace AgOpenGPS.Droid
             _curve.Alpha = kind == LineKind.Curve ? 1f : 0.45f;
         }
 
+        /// <summary>Tramlines of a line: every N passes (or from the sprayer width) and which pass has the first one.</summary>
+        private void EditTramlines(AbLine line)
+        {
+            double pass = AppState.Settings.WorkingWidthMeters;
+            var box = new LinearLayout(this) { Orientation = Orientation.Vertical };
+            box.SetPadding(Dp(8), 0, Dp(8), Dp(8));
+            var num = global::Android.Text.InputTypes.ClassNumber | global::Android.Text.InputTypes.NumberFlagDecimal;
+            EditText sprayer = Ui.Field(this, box, Tr.T("Sprayer width (m)"), num);
+            EditText every = Ui.Field(this, box, Tr.T("A tramline every ... passes"), global::Android.Text.InputTypes.ClassNumber);
+            EditText first = Ui.Field(this, box, Tr.T("Pass of the first tramline (0 = the line itself)"), global::Android.Text.InputTypes.ClassNumber | global::Android.Text.InputTypes.NumberFlagSigned);
+            TextView hint = Ui.Hint(this, "");
+            box.AddView(hint);
+            int startEvery = line.TramEvery > 0 ? line.TramEvery : 0;
+            if (startEvery > 0)
+            {
+                every.Text = startEvery.ToString(Inv);
+                sprayer.Text = (startEvery * pass).ToString("0.##", Inv);
+                first.Text = line.TramFirst.ToString(Inv);
+            }
+            bool filling = false;
+            sprayer.TextChanged += (s2, e2) =>
+            {
+                if (filling) return;
+                int n = Tramlines.EveryFor(AppSettings.ParseMeters(sprayer.Text, 0), pass);
+                filling = true;
+                every.Text = n > 0 ? n.ToString(Inv) : "";
+                if (n > 0) first.Text = Tramlines.FirstFromEdge(n).ToString(Inv);
+                filling = false;
+                hint.Text = n > 0 ? Tr.F("Passes are {0:0.##} m apart: a tramline every {1} passes.", pass, n)
+                    : Tr.F("The sprayer width is not a whole number of passes ({0:0.##} m apart).", pass);
+            };
+            hint.Text = Tr.F("Passes are {0:0.##} m apart. With the line along the field edge, the first tramline is half a sprayer width in.", pass);
+
+            var sheet = new Sheet(this, Tr.F("Tramlines of {0}", line.Name), Tr.T("For the sprayer: the drill leaves its wheel tracks every few passes")).Content(box);
+            if (line.TramEvery > 0)
+                sheet.Button(Tr.T("No tramlines"), () =>
+                {
+                    AppState.Lines.SetTramlines(line.Id, 0, 0);
+                    RefreshLine(line);
+                }, left: true);
+            sheet.Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
+                .Button(Tr.T("Save"), () =>
+                {
+                    if (!int.TryParse((every.Text ?? "").Trim(), NumberStyles.Integer, Inv, out int n) || n < 2)
+                    {
+                        Toast_(Tr.T("A tramline needs at least every 2nd pass"), true);
+                        return;
+                    }
+                    int.TryParse((first.Text ?? "").Trim(), NumberStyles.Integer, Inv, out int f);
+                    AppState.Lines.SetTramlines(line.Id, n, f);
+                    RefreshLine(line);
+                    Toast_(Tr.F("Tramlines: every {0}th pass, the first at pass {1}", n, f));
+                }, Sheet.Kind.Primary)
+                .Show();
+        }
+
+        /// <summary>After a change to a saved line: the one in use is reloaded.</summary>
+        private void RefreshLine(AbLine line)
+        {
+            if (AppState.Guidance.ActiveLine?.Id == line.Id) AppState.UseLine(AppState.Lines.Lines.FirstOrDefault(x => x.Id == line.Id));
+        }
+
         private void ShowLines()
         {
             Field field = AppState.Fields.Active;
@@ -906,6 +968,7 @@ namespace AgOpenGPS.Droid
                 var menu = new List<(string, Action, bool)>
                 {
                     (Tr.T("Use this line"), () => AppState.UseLine(l), false),
+                    (l.TramEvery > 0 ? Tr.F("Tramlines: every {0}th pass", l.TramEvery) : Tr.T("Tramlines..."), () => EditTramlines(l), false),
                     (Tr.T("Rename"), () => AskText(Tr.T("Rename line"), l.Name, name =>
                     {
                         AppState.Lines.Rename(l.Id, name);
@@ -1060,7 +1123,8 @@ namespace AgOpenGPS.Droid
                 _lineInfo.Text = string.Format(Inv, Tr.T("{0}   pass {1}   {2:0.0}°{3}{4}"),
                     g.ActiveLine.Name, r.Pass, r.TravelLineHeading,
                     double.IsNaN(r.HeadingErrorDegrees) ? "" : string.Format(Inv, Tr.T("   heading err {0:+0.0;-0.0}°"), r.HeadingErrorDegrees),
-                    g.ActiveLine.NudgeMeters == 0 ? "" : string.Format(Inv, Tr.T("   nudged {0:+0;-0} cm"), g.ActiveLine.NudgeMeters * 100));
+                    g.ActiveLine.NudgeMeters == 0 ? "" : string.Format(Inv, Tr.T("   nudged {0:+0;-0} cm"), g.ActiveLine.NudgeMeters * 100))
+                    + (g.OnTramline ? "   " + Tr.T("TRAMLINE PASS") : "");
             }
             else
             {

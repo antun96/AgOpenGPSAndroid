@@ -205,6 +205,7 @@ namespace AgOpenGPS.Droid
             Guidance.CoverageEnabled = Settings.RecordCoverage;
             Guidance.Vehicle = Settings.BuildVehicleGeometry();
             Guidance.HeadlandWidth = Settings.HeadlandWidthMeters;
+            Guidance.TramTrackWidth = Settings.TramTrackMeters;
             Guidance.AutoHeadland = Settings.AutoHeadland;
             Palette.SetDay(Settings.DayColours);
             Tr.SetLanguage(Settings.Language);

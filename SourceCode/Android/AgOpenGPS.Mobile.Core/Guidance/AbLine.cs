@@ -45,6 +45,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public double LongitudeB { get; set; }
         /// <summary>Curve only: the points from A to B (A and B included).</summary>
         public List<TrackPoint> Points { get; set; } = new List<TrackPoint>();
+        /// <summary>A tramline every this many passes; 0 = no tramlines.</summary>
+        public int TramEvery { get; set; }
+        /// <summary>Pass number of one tramline (the others are every <see cref="TramEvery"/> from it).</summary>
+        public int TramFirst { get; set; }
         public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
         /// <summary>A plane with point A as origin: the most accurate one for this line.</summary>

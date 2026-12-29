@@ -20,6 +20,7 @@ namespace AgOpenGPS.Droid
         private readonly Paint _recording = Stroke(Palette.Recording, 4);
         private readonly Paint _boundary = Stroke(Palette.Boundary, 3);
         private readonly Paint _boundaryRec = Stroke(Palette.BoundaryRecording, 4);
+        private readonly Paint _tram = Stroke("#FF9800", 2.5f);
         private readonly Paint _holeFill = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(110, 69, 39, 160) };
         private readonly Paint _vehicle = Fill(Palette.Vehicle);
         private readonly Paint _vehicleEdge = Stroke(Palette.VehicleEdge, 2);
@@ -96,7 +97,7 @@ namespace AgOpenGPS.Droid
             _headland.SetPathEffect(new DashPathEffect(new[] { 14 * _density, 9 * _density }, 0));
             _abText.TextSize = 13 * _density;
             _hint.TextSize = global::Android.Util.TypedValue.ApplyDimension(global::Android.Util.ComplexUnitType.Sp, 18, context.Resources.DisplayMetrics);
-            foreach (Paint p in new[] { _current, _other, _refLine, _recording, _boundary, _boundaryRec, _vehicleEdge, _goalLine, _headland }) p.StrokeWidth *= _density;
+            foreach (Paint p in new[] { _current, _other, _refLine, _recording, _boundary, _boundaryRec, _vehicleEdge, _goalLine, _headland, _tram }) p.StrokeWidth *= _density;
         }
 
         public void Show(GuidanceSnapshot snap)
@@ -499,6 +500,13 @@ namespace AgOpenGPS.Droid
                     ToScreen(s.BoundaryPath[i], out float kx, out float ky);
                     canvas.DrawCircle(kx, ky, 7 * _density, _cornerDot);
                 }
+            }
+
+            // Tramlines: the sprayer's two wheel tracks.
+            foreach (TramlineShape t in s.Tramlines)
+            {
+                DrawLine(t.Left, _tram);
+                DrawLine(t.Right, _tram);
             }
 
             int current = s.Result?.Pass ?? 0;
