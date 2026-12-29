@@ -14,6 +14,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public List<TrackPoint> Boundary = new List<TrackPoint>();
         /// <summary>Obstacles (holes of the polygon, KML inner boundaries), each at least 3 points.</summary>
         public List<List<TrackPoint>> Holes = new List<List<TrackPoint>>();
+        /// <summary>A headland line set for the field (ISOXML headland polygon); empty when none.</summary>
+        public List<TrackPoint> Headland = new List<TrackPoint>();
         /// <summary>A-B lines of the field (AgOpenGPS exports only); ids are new, FieldId is not set yet.</summary>
         public List<AbLine> Lines = new List<AbLine>();
         /// <summary>Links lines to their field inside one file.</summary>
@@ -35,14 +37,29 @@ namespace AgOpenGPS.Mobile.Core.Guidance
     /// </summary>
     public static class FieldImport
     {
+        /// <summary>A file's bytes: an ISOXML zip, or text (GeoJSON, KML, ISOXML).</summary>
+        public static List<ImportedField> Parse(byte[] data, string fallbackName)
+        {
+            if (IsoXml.IsZip(data)) return Finish(IsoXml.ParseZip(data), fallbackName);
+            return Parse(System.Text.Encoding.UTF8.GetString(data ?? new byte[0]), fallbackName);
+        }
+
+        private static List<ImportedField> Finish(List<ImportedField> result, string fallbackName)
+        {
+            for (int i = 0; i < result.Count; i++)
+                if (string.IsNullOrWhiteSpace(result[i].Name)) result[i].Name = result.Count == 1 ? fallbackName : fallbackName + " " + (i + 1);
+            return result;
+        }
+
         /// <summary>All polygons in the file. Throws FormatException with a readable reason.</summary>
         public static List<ImportedField> Parse(string text, string fallbackName)
         {
             if (string.IsNullOrWhiteSpace(text)) throw new FormatException("The file is empty");
             string t = text.TrimStart('﻿', ' ', '\t', '\r', '\n');
             List<ImportedField> result = t.StartsWith("{", StringComparison.Ordinal) ? ParseGeoJson(t, fallbackName)
+                : t.StartsWith("<", StringComparison.Ordinal) && IsoXml.IsIsoXml(t) ? IsoXml.Parse(t)
                 : t.StartsWith("<", StringComparison.Ordinal) ? ParseKml(t, fallbackName)
-                : throw new FormatException("Not a GeoJSON or KML file");
+                : throw new FormatException("Not a GeoJSON, KML or ISOXML file");
 
             if (result.Count == 0) throw new FormatException("No field outline (polygon) found in the file");
             for (int i = 0; i < result.Count; i++)

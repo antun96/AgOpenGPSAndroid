@@ -53,7 +53,7 @@ Na kartici **Vožnja** gumb ispod *Priključak* pokazuje onaj u uporabi (npr. **
 
 - **Parcela: ...** (na kartici **Parcela**) otvara popis parcela: otvorena na vrhu, zatim najbliže prve, svaka sa slikom na satelitskoj karti (kad je satelitska karta uključena), površinom, linijama, kulturom i udaljenošću.
 - Dodirnite parcelu da je otvorite. Njezin gumb **⋮**: preimenuj, uredi među na karti, očisti obrađenu površinu, izvezi, obriši.
-- Na dnu: **+ Nova parcela**, **Uvezi...** (obrisi u GeoJSON ili KML), **Izvezi sve...** (međe i linije u datoteku, kao sigurnosna kopija ili za drugi tablet) i **Zatvori parcelu**.
+- Na dnu: **+ Nova parcela**, **Uvezi...** (GeoJSON, KML ili ISOXML), **Izvezi sve...** (međe, prepreke i linije u datoteku, kao sigurnosna kopija ili za drugi tablet) i **Zatvori parcelu**.
 
 ### Snimanje međe
 
@@ -84,6 +84,11 @@ Kad se međa parcele razlikuje od stvarne (katastarska čestica, uvezena datotek
 - **Držite** kut mirno da ga obrišete.
 - **Poništi zadnju promjenu**, zatim **Spremi među**, ili **Odustani** da ostane stara.
 - Ako se stranice križaju, među nije moguće spremiti: pomaknite kut dok se ne prestanu križati.
+### ISOXML (ISOBUS terminali, programi za gospodarstvo)
+
+- **Izvoz**: odaberite **ISOXML (TASKDATA)**. Dobivate zip: raspakirajte ga i stavite mapu *TASKDATA* na USB stick za terminal. Sadrži međe, prepreke, ručno postavljene uvrtine i linije navođenja (AB, krivulja, kružna).
+- **Uvoz**: odaberite *TASKDATA.XML* ili mapu TASKDATA zapakiranu u zip (potrebno kad su parcele u zasebnim datotekama). Parcele dolaze s preprekama, uvrtinama i linijama navođenja.
+
 ### Prepreke
 
 Bare, skupine stabala, stupovi: označite ih kao prepreke (unutarnje međe). Ne računaju se u površinu parcele ni u preostali rad, upozorenje na rub računa njihov rub kao rub parcele, a uvrtine idu i oko njih.

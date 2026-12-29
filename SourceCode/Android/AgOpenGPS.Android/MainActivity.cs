@@ -260,9 +260,23 @@ namespace AgOpenGPS.Droid
                 Toast_(Tr.T("No fields to export"));
                 return;
             }
-            string json = FieldExport.ToGeoJson(fields, id => AppState.Lines.LinesFor(id));
-            FileSaver.Save(this, FieldExport.FileName(name), "application/geo+json", new System.Text.UTF8Encoding(false).GetBytes(json),
-                Tr.T("Fields saved. Import the file on any tablet to restore them."));
+            void GeoJson()
+            {
+                string json = FieldExport.ToGeoJson(fields, id => AppState.Lines.LinesFor(id));
+                FileSaver.Save(this, FieldExport.FileName(name), "application/geo+json", new System.Text.UTF8Encoding(false).GetBytes(json),
+                    Tr.T("Fields saved. Import the file on any tablet to restore them."));
+            }
+            void Iso()
+            {
+                byte[] zip = IsoXml.ToZip(fields, id => AppState.Lines.LinesFor(id));
+                FileSaver.Save(this, FieldExport.FileName(name + " TASKDATA", ".zip"), "application/zip", zip,
+                    Tr.T("ISOXML saved. Unzip it: the TASKDATA folder goes on the USB stick for the terminal."));
+            }
+            new Sheet(this, Tr.T("Export fields"), Tr.T("Choose the file type"))
+                .Option(Tr.T("GeoJSON"), Tr.T("For another tablet with this app, QGIS, geojson.io and most map software"), GeoJson, icon: "🗺")
+                .Option(Tr.T("ISOXML (TASKDATA)"), Tr.T("For ISOBUS terminals and farm management software"), Iso, icon: "🚜")
+                .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
+                .Show();
         }
 
         /// <summary>Opens Android's file picker for a field outline.</summary>
@@ -280,12 +294,16 @@ namespace AgOpenGPS.Droid
             if (FileSaver.HandleResult(this, requestCode, resultCode, data)) return;
             if (requestCode != ImportRequest || resultCode != Result.Ok || data?.Data == null) return;
 
-            string text, fileName = Tr.T("Imported field");
+            byte[] bytes;
+            string fileName = Tr.T("Imported field");
             try
             {
                 using (var stream = ContentResolver.OpenInputStream(data.Data))
-                using (var reader = new System.IO.StreamReader(stream))
-                    text = reader.ReadToEnd();
+                using (var ms = new System.IO.MemoryStream())
+                {
+                    stream.CopyTo(ms);
+                    bytes = ms.ToArray();
+                }
                 string last = data.Data.LastPathSegment ?? "";
                 int slash = last.LastIndexOfAny(new[] { '/', ':' });
                 if (slash >= 0) last = last.Substring(slash + 1);
@@ -300,10 +318,10 @@ namespace AgOpenGPS.Droid
             }
 
             List<ImportedField> imported;
-            try { imported = FieldImport.Parse(text, fileName); }
-            catch (FormatException ex)
+            try { imported = FieldImport.Parse(bytes, fileName); }
+            catch (Exception ex) when (ex is FormatException || ex is System.IO.InvalidDataException)
             {
-                Toast_(ex.Message, true);
+                Toast_(Tr.T(ex.Message), true);
                 return;
             }
 

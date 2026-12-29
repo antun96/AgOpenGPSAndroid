@@ -8,8 +8,8 @@
     <RootNamespace>AgOpenGPS.Droid</RootNamespace>
     <ApplicationId>hr.centriranje.app</ApplicationId>
     <ApplicationTitle>Centriranje</ApplicationTitle>
-    <ApplicationVersion>46</ApplicationVersion>
-    <ApplicationDisplayVersion>0.15.4</ApplicationDisplayVersion>
+    <ApplicationVersion>47</ApplicationVersion>
+    <ApplicationDisplayVersion>0.16.0</ApplicationDisplayVersion>
     <!-- One APK for ARM tablets (most) and x86_64 (Chromebooks, emulators). -->
     <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>

@@ -232,6 +232,7 @@ namespace AgOpenGPS.Droid
                 Field field = Fields.Create(f.Name);
                 if (f.Boundary.Count >= 3) Fields.SetBoundary(field.Id, f.Boundary);
                 if (f.Boundary.Count >= 3 && f.Holes.Count > 0) Fields.SetHoles(field.Id, f.Holes);
+                if (f.Boundary.Count >= 3 && f.Headland.Count >= 3) Fields.SetHeadland(field.Id, f.Headland);
                 foreach (AbLine line in f.Lines)
                 {
                     line.FieldId = field.Id;

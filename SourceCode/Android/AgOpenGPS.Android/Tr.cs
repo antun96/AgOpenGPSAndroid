@@ -53,6 +53,7 @@ namespace AgOpenGPS.Droid
             (new Regex(@"^Drive back to where you started \((\d+) m to go\)$"), "Vratite se do početne točke (još $1 m)"),
             (new Regex(@"^Drive at least ([\d.]+) m from A before setting B$"), "Odvezite se barem $1 m od A prije postavljanja točke B"),
             (new Regex(@"^Damaged GeoJSON: (.*)$", RegexOptions.Singleline), "Oštećen GeoJSON: $1"),
+            (new Regex(@"^Damaged ISOXML: (.*)$", RegexOptions.Singleline), "Oštećen ISOXML: $1"),
             (new Regex(@"^Bad coordinate '(.*)'$"), "Neispravna koordinata '$1'"),
             (new Regex(@"^Cannot connect to (.*)$"), "Nije moguće spojiti se na $1"),
             (new Regex(@"^Cannot find (.*)$"), "Nije pronađeno: $1"),
@@ -571,7 +572,7 @@ namespace AgOpenGPS.Droid
             ["Start recording the boundary first"] = "Najprije pokrenite snimanje međe",
             ["Drive all the way round the field first"] = "Najprije obiđite cijelu parcelu",
             ["The file is empty"] = "Datoteka je prazna",
-            ["Not a GeoJSON or KML file"] = "Nije GeoJSON ni KML datoteka",
+            ["Not a GeoJSON, KML or ISOXML file"] = "Nije GeoJSON, KML ni ISOXML datoteka",
             ["No field outline (polygon) found in the file"] = "U datoteci nema obrisa parcele (poligona)",
             ["The coordinates are not latitude/longitude (WGS84). Export with EPSG:4326, not a national grid such as HTRS96/TM."] = "Koordinate nisu geografska širina/dužina (WGS84). Izvezite s EPSG:4326, a ne u nacionalnom sustavu kao HTRS96/TM.",
 
@@ -748,6 +749,16 @@ namespace AgOpenGPS.Droid
             ["recorded path"] = "snimljena ruta",
             ["tramlines every {0}"] = "tragovi svakih {0}",
             ["{0}: round the field, {1:0} m. Passes go inwards round by round."] = "{0}: oko parcele, {1:0} m. Prohodi idu prema unutra krug po krug.",
+            // ISOXML
+            ["Export fields"] = "Izvoz parcela",
+            ["GeoJSON"] = "GeoJSON",
+            ["For another tablet with this app, QGIS, geojson.io and most map software"] = "Za drugi tablet s ovom aplikacijom, QGIS, geojson.io i većinu kartografskih programa",
+            ["ISOXML (TASKDATA)"] = "ISOXML (TASKDATA)",
+            ["For ISOBUS terminals and farm management software"] = "Za ISOBUS terminale i programe za upravljanje gospodarstvom",
+            ["ISOXML saved. Unzip it: the TASKDATA folder goes on the USB stick for the terminal."] = "ISOXML spremljen. Raspakirajte ga: mapa TASKDATA ide na USB stick za terminal.",
+            ["No ISOXML task data (TASKDATA.XML) in the zip file"] = "U zip datoteci nema ISOXML podataka (TASKDATA.XML)",
+            ["The fields are in separate files: import the whole TASKDATA folder as a zip file"] = "Parcele su u zasebnim datotekama: uvezite cijelu mapu TASKDATA kao zip datoteku",
+            ["No fields with a boundary in this ISOXML file"] = "U ovoj ISOXML datoteci nema parcela s međom",
 };
     }
 }

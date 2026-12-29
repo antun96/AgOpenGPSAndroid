@@ -53,7 +53,7 @@ On the **Drive** tab, the button under *Implement* shows the one in use (e.g. **
 
 - **Field: ...** (on the **Field** tab) opens the list of fields: the open one on top, then the nearest first, each with a picture of it on the satellite map (with the satellite map on), its area, lines, crop and distance.
 - Tap a field to open it. Its **⋮** button: rename, edit the boundary on the map, clear the worked area, export, delete.
-- At the bottom: **+ New field**, **Import...** (GeoJSON or KML outlines), **Export all...** (boundaries and lines to a file, as a backup or for another tablet) and **Close field**.
+- At the bottom: **+ New field**, **Import...** (GeoJSON, KML or ISOXML), **Export all...** (boundaries, obstacles and lines to a file, as a backup or for another tablet) and **Close field**.
 
 ### Recording the boundary
 
@@ -84,6 +84,11 @@ When a field's boundary differs from reality (a cadastre parcel, an imported fil
 - **Hold** a corner still to delete it.
 - **Undo last change**, then **Save boundary**, or **Cancel** to keep the old one.
 - If the edges cross, the boundary can't be saved: move a corner until they don't.
+### ISOXML (ISOBUS terminals, farm software)
+
+- **Export**: choose **ISOXML (TASKDATA)**. You get a zip: unzip it and put the *TASKDATA* folder on the USB stick for the terminal. It holds the boundaries, obstacles, a headland set by hand and the guidance lines (AB, curve, pivot).
+- **Import**: pick *TASKDATA.XML*, or the TASKDATA folder packed as a zip (needed when the fields are in separate files). Fields come with their obstacles, headland and guidance lines.
+
 ### Obstacles
 
 Ponds, groups of trees, poles: mark them as obstacles (inner boundaries). They are left out of the field's area and the work left to do, the edge warning counts their edge like the field edge, and the headland runs round them too.
