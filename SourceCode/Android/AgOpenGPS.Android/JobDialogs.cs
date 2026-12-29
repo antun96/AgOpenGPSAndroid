@@ -32,6 +32,19 @@ namespace AgOpenGPS.Droid
                 + (string.IsNullOrEmpty(j.Note) ? "" : "\n" + Shorten(j.Note, 80));
         }
 
+        /// <summary>List row title: "2026-05-10 09:12  North · Spraying".</summary>
+        public static string Title(Job j) => j.StartUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv) + "  "
+            + (string.IsNullOrEmpty(j.WorkType) ? j.FieldName : j.FieldName + " · " + j.WorkType);
+
+        /// <summary>List row details: time worked, speed, products, the start of the note.</summary>
+        public static string Details(Job j)
+        {
+            string s = Tr.F("{0} h:mm · {1} km/h", JobLog.Duration(j.WorkingSeconds), double.IsNaN(j.AverageSpeedKmh) ? "-" : j.AverageSpeedKmh.ToString("0.0", Inv));
+            if (j.Inputs != null && j.Inputs.Count > 0) s += " · " + string.Join(", ", j.Inputs.Select(i => i.Product));
+            if (!string.IsNullOrEmpty(j.Note)) s += "\n" + Shorten(j.Note, 80);
+            return s;
+        }
+
         /// <summary>The work types to offer: the common ones (translated), then the driver's own, newest first.</summary>
         public static List<string> WorkTypeChoices()
         {
@@ -43,33 +56,18 @@ namespace AgOpenGPS.Droid
         /// <summary>Just after a job started: what is being done? One tap, Other..., or Skip.</summary>
         public static void ChooseWorkType(Activity a, Job job)
         {
-            List<string> choices = WorkTypeChoices();
-            var items = choices.Concat(new[] { Tr.T("Other...") }).ToArray();
-            new AlertDialog.Builder(a)
-                .SetTitle(Tr.F("What are you doing in {0}?", job.FieldName))
-                .SetItems(items, (s, e) =>
-                {
-                    if (e.Which < choices.Count) AppState.Jobs.SetDetails(job.Id, choices[e.Which], job.Note);
-                    else AskText(a, Tr.T("Work type"), "", text => AppState.Jobs.SetDetails(job.Id, text, job.Note));
-                })
-                .SetNegativeButton(Tr.T("Skip"), (s, e) => { })
+            var sheet = new Sheet(a, Tr.F("What are you doing in {0}?", job.FieldName), Tr.T("It is saved with the job"));
+            foreach (string choice in WorkTypeChoices())
+            {
+                string c = choice;
+                sheet.Option(c, null, () => AppState.Jobs.SetDetails(job.Id, c, job.Note));
+            }
+            sheet.Option(Tr.T("Other..."), null, () => AskText(a, Tr.T("Work type"), "", text => AppState.Jobs.SetDetails(job.Id, text, job.Note)))
+                .Button(Tr.T("Skip"), null, Sheet.Kind.Quiet)
                 .Show();
         }
 
-        private static void AskText(Activity a, string title, string initial, Action<string> ok)
-        {
-            var input = new EditText(a) { Text = initial };
-            input.SetSingleLine(true);
-            var frame = new FrameLayout(a);
-            frame.SetPadding(Ui.Dp(a, 20), Ui.Dp(a, 8), Ui.Dp(a, 20), 0);
-            frame.AddView(input);
-            new AlertDialog.Builder(a)
-                .SetTitle(title)
-                .SetView(frame)
-                .SetPositiveButton(Tr.T("OK"), (s, e) => ok(input.Text?.Trim() ?? ""))
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                .Show();
-        }
+        private static void AskText(Activity a, string title, string initial, Action<string> ok) => Sheet.AskText(a, title, initial, ok);
 
         private static double ParseNumber(string text)
         {
@@ -82,7 +80,7 @@ namespace AgOpenGPS.Droid
         {
             int pad = Ui.Dp(a, 20);
             var box = new LinearLayout(a) { Orientation = Orientation.Vertical };
-            box.SetPadding(pad, Ui.Dp(a, 8), pad, 0);
+            box.SetPadding(Ui.Dp(a, 8), 0, Ui.Dp(a, 8), Ui.Dp(a, 8));
             box.AddView(Ui.Hint(a, Tr.F("{0}   {1} - {2}   {3:0.00} ha", job.FieldName,
                 job.StartUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv), job.EndUtc.ToLocalTime().ToString("HH:mm", Inv), job.Hectares)
                 + (string.IsNullOrEmpty(job.Crop) ? "" : "   " + job.Crop)
@@ -147,12 +145,10 @@ namespace AgOpenGPS.Droid
             var water = Ui.Field(a, box, Tr.T("Spray water (l/ha, empty if none)"), InputTypes.ClassNumber | InputTypes.NumberFlagDecimal);
             water.Text = job.WaterLitersPerHa.HasValue ? job.WaterLitersPerHa.Value.ToString("0", Inv) : "";
 
-            var scroll = new ScrollView(a);
-            scroll.AddView(box);
-            new AlertDialog.Builder(a)
-                .SetTitle(Tr.T("Job"))
-                .SetView(scroll)
-                .SetPositiveButton(Tr.T("Save"), (s, e) =>
+            new Sheet(a, Tr.T("Job")).Content(box)
+                .Button(Tr.T("Delete"), () => ConfirmDelete(a, job, changed), Sheet.Kind.Danger, left: true)
+                .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
+                .Button(Tr.T("Save"), () =>
                 {
                     AppState.Jobs.SetDetails(job.Id, type.Text, note.Text);
                     var inputs = editors.Select(x => new JobInput
@@ -165,23 +161,18 @@ namespace AgOpenGPS.Droid
                     double w = ParseNumber(water.Text);
                     AppState.Jobs.SetInputs(job.Id, inputs, double.IsNaN(w) ? (double?)null : w);
                     changed?.Invoke();
-                })
-                .SetNeutralButton(Tr.T("Delete"), (s, e) => ConfirmDelete(a, job, changed))
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
+                }, Sheet.Kind.Primary)
                 .Show();
         }
 
         public static void ConfirmDelete(Activity a, Job job, Action changed = null)
         {
-            new AlertDialog.Builder(a)
-                .SetTitle(Tr.F("Delete the job of {0} ({1})?", job.FieldName, job.StartUtc.ToLocalTime().ToString("yyyy-MM-dd", Inv)))
-                .SetPositiveButton(Tr.T("Delete"), (s, e) =>
+            Sheet.Confirm(a, Tr.F("Delete the job of {0} ({1})?", job.FieldName, job.StartUtc.ToLocalTime().ToString("yyyy-MM-dd", Inv)), null,
+                Tr.T("Delete"), () =>
                 {
                     AppState.Jobs.Delete(job.Id);
                     changed?.Invoke();
-                })
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                .Show();
+                }, danger: true);
         }
 
         /// <summary>Saves <paramref name="jobs"/> as CSV, PDF, KML or GeoJSON, as the driver chooses.</summary>
@@ -190,36 +181,40 @@ namespace AgOpenGPS.Droid
             JobLog log = AppState.Jobs;
             log.Save();
             string day = DateTime.Now.ToString("yyyy-MM-dd", Inv);
-            new AlertDialog.Builder(a)
-                .SetTitle(Tr.F("Export {0} jobs", jobs.Count))
-                .SetItems(new[] { Tr.T("CSV (Excel)"), Tr.T("PDF (print, with a map of each job)"), Tr.T("Track: KML (Google Earth)"), Tr.T("Track: GeoJSON (QGIS, farm software)") }, (s, e) =>
+            void Save(int which)
+            {
+                if (which == 0)
                 {
-                    if (e.Which == 0)
+                    FileSaver.Save(a, Tr.T("Job log") + " " + day + ".csv", "text/csv", Csv(JobLog.ToCsv(jobs, Tr.T)), Tr.T("Job log saved"));
+                }
+                else if (which == 1)
+                {
+                    byte[] pdf = JobReport.Pdf(jobs, j => log.Track(j.Id),
+                        j => AppState.Fields.Fields.FirstOrDefault(f => f.Id == j.FieldId)?.Boundary);
+                    FileSaver.Save(a, Tr.T("Job log") + " " + day + ".pdf", "application/pdf", pdf, Tr.T("Job log saved"));
+                }
+                else
+                {
+                    List<JobTrack> tracks = jobs.Select(j => new JobTrack { Job = j, Pieces = log.Track(j.Id) }).Where(t => t.HasTrack).ToList();
+                    if (tracks.Count == 0)
                     {
-                        FileSaver.Save(a, Tr.T("Job log") + " " + day + ".csv", "text/csv", Csv(JobLog.ToCsv(jobs, Tr.T)), Tr.T("Job log saved"));
+                        Toast.MakeText(a, Tr.T("No tracks yet: a track is recorded while Work is on"), ToastLength.Long).Show();
+                        return;
                     }
-                    else if (e.Which == 1)
-                    {
-                        byte[] pdf = JobReport.Pdf(jobs, j => log.Track(j.Id),
-                            j => AppState.Fields.Fields.FirstOrDefault(f => f.Id == j.FieldId)?.Boundary);
-                        FileSaver.Save(a, Tr.T("Job log") + " " + day + ".pdf", "application/pdf", pdf, Tr.T("Job log saved"));
-                    }
+                    if (which == 2)
+                        FileSaver.Save(a, Tr.T("Tracks") + " " + day + ".kml", "application/vnd.google-earth.kml+xml",
+                            System.Text.Encoding.UTF8.GetBytes(TrackExport.ToKml(tracks, Tr.T)), Tr.T("Tracks saved"));
                     else
-                    {
-                        List<JobTrack> tracks = jobs.Select(j => new JobTrack { Job = j, Pieces = log.Track(j.Id) }).Where(t => t.HasTrack).ToList();
-                        if (tracks.Count == 0)
-                        {
-                            Toast.MakeText(a, Tr.T("No tracks yet: a track is recorded while Work is on"), ToastLength.Long).Show();
-                            return;
-                        }
-                        if (e.Which == 2)
-                            FileSaver.Save(a, Tr.T("Tracks") + " " + day + ".kml", "application/vnd.google-earth.kml+xml",
-                                System.Text.Encoding.UTF8.GetBytes(TrackExport.ToKml(tracks, Tr.T)), Tr.T("Tracks saved"));
-                        else
-                            FileSaver.Save(a, Tr.T("Tracks") + " " + day + ".geojson", "application/geo+json",
-                                System.Text.Encoding.UTF8.GetBytes(TrackExport.ToGeoJson(tracks)), Tr.T("Tracks saved"));
-                    }
-                })
+                        FileSaver.Save(a, Tr.T("Tracks") + " " + day + ".geojson", "application/geo+json",
+                            System.Text.Encoding.UTF8.GetBytes(TrackExport.ToGeoJson(tracks)), Tr.T("Tracks saved"));
+                }
+            }
+            new Sheet(a, Tr.F("Export {0} jobs", jobs.Count), Tr.T("Choose the file type"))
+                .Option(Tr.T("CSV (Excel)"), Tr.T("A table of the jobs, products and doses"), () => Save(0), icon: "📊")
+                .Option(Tr.T("PDF (print, with a map of each job)"), Tr.T("The spray and fertiliser record to print or send"), () => Save(1), icon: "📄")
+                .Option(Tr.T("Track: KML (Google Earth)"), Tr.T("Where you drove while working"), () => Save(2), icon: "🌍")
+                .Option(Tr.T("Track: GeoJSON (QGIS, farm software)"), Tr.T("Where you drove while working"), () => Save(3), icon: "🗺")
+                .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
                 .Show();
         }
 

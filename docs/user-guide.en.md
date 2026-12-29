@@ -51,8 +51,9 @@ On the **Drive** tab, the button under *Implement* shows the one in use (e.g. **
 
 ## Fields
 
-- **Field: ...** (on the **Field** tab) opens the list: **New field**, open, rename, delete.
-- **Import from file** reads field outlines (GeoJSON or KML). **Export** saves fields with their boundaries and lines to a file, as a backup or for another tablet.
+- **Field: ...** (on the **Field** tab) opens the list of fields: the open one on top, then the nearest first, each with its shape, area, lines, crop and distance.
+- Tap a field to open it. Its **⋮** button: rename, edit the boundary on the map, clear the worked area, export, delete.
+- At the bottom: **+ New field**, **Import...** (GeoJSON or KML outlines), **Export all...** (boundaries and lines to a file, as a backup or for another tablet) and **Close field**.
 
 ### Recording the boundary
 

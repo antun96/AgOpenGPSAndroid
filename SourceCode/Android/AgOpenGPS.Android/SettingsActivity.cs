@@ -261,42 +261,39 @@ namespace AgOpenGPS.Droid
                 return;
             }
             var found = new List<(string Address, string Name, int Rssi)>();
-            var adapterList = new ArrayAdapter<string>(this, global::Android.Resource.Layout.SimpleListItem1, new List<string>());
-            AlertDialog dialog = null;
+            var sheet = new Sheet(this, Tr.T("Searching for planters..."), Tr.T("Switch the planter monitor on; it shows here in a few seconds"));
+            TextView status = sheet.Status(Tr.T("Searching..."));
+            void Choose(string address, string name)
+            {
+                AppSettings st = AppState.Settings;
+                st.PlanterAddress = address;
+                st.PlanterName = name;
+                st.PlanterEnabled = true;
+                _planterEnabled.Checked = true;
+                st.Save();
+                AppState.ApplyPlanter();
+                Toast.MakeText(this, Tr.F("Planter {0} chosen", name), ToastLength.Short).Show();
+            }
             _scanner?.Stop();
             _scanner = new PlanterScanner(AppState.Adapter, (address, name, rssi) => RunOnUiThread(() =>
             {
                 int at = found.FindIndex(f => f.Address == address);
                 if (at >= 0) found[at] = (address, name, rssi);
                 else found.Add((address, name, rssi));
-                adapterList.Clear();
-                adapterList.AddAll(found.Select(f => Tr.F("{0}   (signal {1} dBm)", f.Name, f.Rssi)).ToList());
-                adapterList.NotifyDataSetChanged();
-                dialog?.SetTitle(Tr.F("Planters found: {0}", found.Count));
+                status.Text = Tr.F("Planters found: {0}", found.Count);
+                sheet.ClearRows();
+                foreach (var (fa, fn, fr) in found.OrderByDescending(f => f.Rssi))
+                    sheet.Row(fn, Tr.F("signal {0} dBm", fr), () => Choose(fa, fn), null, null,
+                        fa == AppState.Settings.PlanterAddress ? Tr.T("CHOSEN") : null);
             }));
             if (!_scanner.Start())
             {
                 Toast.MakeText(this, Tr.T("Cannot search: switch Bluetooth on (on Android 11 and older also location)."), ToastLength.Long).Show();
                 return;
             }
-            dialog = new AlertDialog.Builder(this)
-                .SetTitle(Tr.T("Searching for planters..."))
-                .SetAdapter(adapterList, (s, e) =>
-                {
-                    var (address, name, _) = found[e.Which];
-                    AppSettings st = AppState.Settings;
-                    st.PlanterAddress = address;
-                    st.PlanterName = name;
-                    st.PlanterEnabled = true;
-                    _planterEnabled.Checked = true;
-                    st.Save();
-                    AppState.ApplyPlanter();
-                    Toast.MakeText(this, Tr.F("Planter {0} chosen", name), ToastLength.Short).Show();
-                })
-                .SetNegativeButton(Tr.T("Close"), (s, e) => { })
-                .Create();
+            sheet.Button(Tr.T("Close"), null, Sheet.Kind.Quiet);
+            Dialog dialog = sheet.Show();
             dialog.DismissEvent += (s, e) => _scanner?.Stop();
-            dialog.Show();
             // Stop searching after 15 s to save battery; the list stays.
             new Handler(Looper.MainLooper).PostDelayed(() => _scanner?.Stop(), 15000);
         }
@@ -478,12 +475,8 @@ namespace AgOpenGPS.Droid
                 return;
             }
 
-            new AlertDialog.Builder(this)
-                .SetTitle(Tr.T("Download the map?"))
-                .SetMessage(string.Format(Inv, Tr.T("{0} map squares, about {1:0} MB. Best over Wi-Fi."), tiles.Count, tiles.Count * 0.02))
-                .SetPositiveButton(Tr.T("Download"), (s, e) => StartPrefetch(tiles))
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                .Show();
+            Sheet.Confirm(this, Tr.T("Download the map?"), string.Format(Inv, Tr.T("{0} map squares, about {1:0} MB. Best over Wi-Fi."), tiles.Count, tiles.Count * 0.02),
+                Tr.T("Download"), () => StartPrefetch(tiles));
         }
 
         private void StartPrefetch(List<TileId> tiles)
@@ -508,16 +501,12 @@ namespace AgOpenGPS.Droid
 
         private void ClearMapCache()
         {
-            new AlertDialog.Builder(this)
-                .SetTitle(Tr.T("Delete the saved map?"))
-                .SetMessage(Tr.T("It is downloaded again when needed. Do this only when you want newer imagery."))
-                .SetPositiveButton(Tr.T("Delete"), (s, e) =>
+            Sheet.Confirm(this, Tr.T("Delete the saved map?"), Tr.T("It is downloaded again when needed. Do this only when you want newer imagery."),
+                Tr.T("Delete"), () =>
                 {
                     AppState.Map.ClearDisk();
                     _mapStatus.Text = Tr.T("Saved on the tablet: 0.0 MB");
-                })
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                .Show();
+                }, danger: true);
         }
 
         // ---------------------------------------------------------------- layout

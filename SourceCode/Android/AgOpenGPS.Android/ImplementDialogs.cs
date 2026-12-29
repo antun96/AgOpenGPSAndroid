@@ -32,35 +32,46 @@ namespace AgOpenGPS.Droid
         {
             IReadOnlyList<Implement> all = AppState.Implements.Implements;
             string active = AppState.Implements.Active?.Id;
-            string[] items = all.Select(i => (i.Id == active ? "▶ " : "") + Short(i)).ToArray();
-            new AlertDialog.Builder(a)
-                .SetTitle(Tr.T("Implement on the tractor"))
-                .SetItems(items, (s, e) =>
+            var sheet = new Sheet(a, Tr.T("Implement on the tractor"), Tr.T("Tap one to put it on the tractor")).Wide();
+            foreach (Implement imp in all)
+            {
+                Implement pick = imp;
+                bool inUse = pick.Id == active;
+                void Use()
                 {
-                    Implement pick = all[e.Which];
-                    if (pick.Id == active) return;
-                    void Use()
-                    {
-                        AppState.UseImplement(pick);
-                        Toast.MakeText(a, Tr.F("Now using {0}: passes {1:0.00} m apart", pick.Name, pick.PassSpacing), ToastLength.Long).Show();
-                        changed?.Invoke();
-                    }
+                    AppState.UseImplement(pick);
+                    Toast.MakeText(a, Tr.F("Now using {0}: passes {1:0.00} m apart", pick.Name, pick.PassSpacing), ToastLength.Long).Show();
+                    changed?.Invoke();
+                }
+                void Pick()
+                {
+                    if (inUse) return;
                     if (!AppState.Guidance.Working) Use();
-                    else new AlertDialog.Builder(a)
-                        .SetTitle(Tr.F("Work is on. Switch to {0}?", pick.Name))
-                        .SetMessage(Tr.T("From now on the worked area is painted with the new width."))
-                        .SetPositiveButton(Tr.T("Switch"), (s2, e2) => Use())
-                        .SetNegativeButton(Tr.T("Cancel"), (s2, e2) => { })
-                        .Show();
-                })
-                .SetNeutralButton(Tr.T("New implement"), (s, e) => Edit(a, null, changed))
-                .SetPositiveButton(Tr.T("Edit this one"), (s, e) =>
+                    else Sheet.Confirm(a, Tr.F("Work is on. Switch to {0}?", pick.Name), Tr.T("From now on the worked area is painted with the new width."), Tr.T("Switch"), Use);
+                }
+                var menu = new List<(string, Action, bool)>
                 {
-                    Implement cur = AppState.Implements.Active;
-                    if (cur != null) Edit(a, cur, changed);
-                })
-                .SetNegativeButton(Tr.T("Close"), (s, e) => { })
+                    (Tr.T("Use this one"), Pick, false),
+                    (Tr.T("Edit"), () => Edit(a, pick, changed), false),
+                };
+                if (all.Count > 1) menu.Add((Tr.T("Delete"), () => ConfirmDelete(a, pick, changed), true));
+                sheet.Row(pick.Name, Details(pick).Replace("\n", " · "), Pick, null, pick.Width.ToString("0.00", Inv) + " m",
+                    inUse ? Tr.T("IN USE") : null, inUse, menu);
+            }
+            sheet.Button(Tr.T("+ New implement"), () => Edit(a, null, changed), Sheet.Kind.Primary, left: true)
+                .Button(Tr.T("Done"), null, Sheet.Kind.Quiet)
                 .Show();
+        }
+
+        private static void ConfirmDelete(Activity a, Implement i, Action changed)
+        {
+            Sheet.Confirm(a, Tr.F("Delete {0}?", i.Name), null, Tr.T("Delete"), () =>
+            {
+                bool wasActive = AppState.Implements.Active?.Id == i.Id;
+                AppState.Implements.Delete(i.Id);
+                if (wasActive) AppState.UseImplement(AppState.Implements.Active);
+                changed?.Invoke();
+            }, danger: true);
         }
 
         private static double Number(EditText e, double fallback, bool signed = false)
@@ -76,7 +87,7 @@ namespace AgOpenGPS.Droid
             Implement i = implement?.Clone() ?? new Implement { Name = AppState.Implements.NextName(), Width = AppState.Settings.ToolWidthMeters };
 
             var box = new LinearLayout(a) { Orientation = Orientation.Vertical };
-            box.SetPadding(Ui.Dp(a, 20), Ui.Dp(a, 8), Ui.Dp(a, 20), 0);
+            box.SetPadding(Ui.Dp(a, 8), 0, Ui.Dp(a, 8), Ui.Dp(a, 8));
             InputTypes dec = InputTypes.ClassNumber | InputTypes.NumberFlagDecimal;
             InputTypes signed = dec | InputTypes.NumberFlagSigned;
 
@@ -113,12 +124,11 @@ namespace AgOpenGPS.Droid
             work.Click += (s, e) => work.ShowDropDown();
             box.AddView(work);
 
-            var scroll = new ScrollView(a);
-            scroll.AddView(box);
-            var b = new AlertDialog.Builder(a)
-                .SetTitle(isNew ? Tr.T("New implement") : i.Name)
-                .SetView(scroll)
-                .SetPositiveButton(isNew ? Tr.T("Save and use") : Tr.T("Save"), (s, e) =>
+            var sheet = new Sheet(a, isNew ? Tr.T("New implement") : i.Name).Content(box);
+            if (!isNew && AppState.Implements.Implements.Count > 1)
+                sheet.Button(Tr.T("Delete"), () => ConfirmDelete(a, i, changed), Sheet.Kind.Danger, left: true);
+            sheet.Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
+                .Button(isNew ? Tr.T("Save and use") : Tr.T("Save"), () =>
                 {
                     i.Name = name.Text;
                     i.Width = Number(width, i.Width);
@@ -132,21 +142,8 @@ namespace AgOpenGPS.Droid
                     // A new one goes on the tractor; an edited one is applied if it is the one in use.
                     if (isNew || AppState.Implements.Active?.Id == saved.Id) AppState.UseImplement(saved);
                     changed?.Invoke();
-                })
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { });
-            if (!isNew && AppState.Implements.Implements.Count > 1)
-                b.SetNeutralButton(Tr.T("Delete"), (s, e) => new AlertDialog.Builder(a)
-                    .SetTitle(Tr.F("Delete {0}?", i.Name))
-                    .SetPositiveButton(Tr.T("Delete"), (s2, e2) =>
-                    {
-                        bool wasActive = AppState.Implements.Active?.Id == i.Id;
-                        AppState.Implements.Delete(i.Id);
-                        if (wasActive) AppState.UseImplement(AppState.Implements.Active);
-                        changed?.Invoke();
-                    })
-                    .SetNegativeButton(Tr.T("Cancel"), (s2, e2) => { })
-                    .Show());
-            b.Show();
+                }, Sheet.Kind.Primary)
+                .Show();
         }
     }
 }

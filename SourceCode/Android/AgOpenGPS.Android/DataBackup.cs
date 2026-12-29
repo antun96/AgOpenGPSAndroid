@@ -80,10 +80,7 @@ namespace AgOpenGPS.Droid
             if (files != null)
             {
                 int fields = Count(files, Backup.FieldsFile, "Fields"), jobs = Count(files, Backup.JobsFile, "Jobs");
-                new AlertDialog.Builder(a)
-                    .SetTitle(Tr.T("Replace everything on this tablet?"))
-                    .SetMessage(Tr.F("The backup has {0} fields and {1} jobs. All settings, fields, lines, jobs, tracks and worked areas on this tablet are replaced by it. The paired Bluetooth device is kept.", fields, jobs))
-                    .SetPositiveButton(Tr.T("Replace"), (s, e) =>
+                Sheet.Confirm(a, Tr.T("Replace everything on this tablet?"), Tr.F("The backup has {0} fields and {1} jobs. All settings, fields, lines, jobs, tracks and worked areas on this tablet are replaced by it. The paired Bluetooth device is kept.", fields, jobs), Tr.T("Replace"), () =>
                     {
                         try
                         {
@@ -98,9 +95,7 @@ namespace AgOpenGPS.Droid
                             return;
                         }
                         Done();
-                    })
-                    .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                    .Show();
+                    }, danger: true);
                 return true;
             }
 
@@ -111,18 +106,13 @@ namespace AgOpenGPS.Droid
                 try { imported = FieldImport.Parse(fieldsJson, "Field"); }
                 catch (FormatException) { /* a backup without fields */ }
             }
-            new AlertDialog.Builder(a)
-                .SetTitle(Tr.T("Restore this backup?"))
-                .SetMessage(Tr.F("All settings are replaced; {0} fields are added (existing fields stay). The paired Bluetooth device is kept.", imported.Count))
-                .SetPositiveButton(Tr.T("Restore"), (s, e) =>
+            Sheet.Confirm(a, Tr.T("Restore this backup?"), Tr.F("All settings are replaced; {0} fields are added (existing fields stay). The paired Bluetooth device is kept.", imported.Count), Tr.T("Restore"), () =>
                 {
                     AppState.Settings.ImportAll(settings);
                     AppState.ReloadSettings();
                     if (imported.Count > 0) AppState.ImportFields(imported);
                     Done();
-                })
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                .Show();
+                });
             return true;
         }
     }

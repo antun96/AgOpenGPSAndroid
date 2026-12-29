@@ -213,28 +213,18 @@ namespace AgOpenGPS.Droid
 
         private void NewField()
         {
-            var input = new EditText(this) { Text = AppState.Fields.NextName() };
-            input.SetSingleLine(true);
-            var frame = new FrameLayout(this);
-            frame.SetPadding(Dp(20), Dp(8), Dp(20), 0);
-            frame.AddView(input);
-            new AlertDialog.Builder(this)
-                .SetTitle(Tr.T("New field"))
-                .SetView(frame)
-                .SetPositiveButton(Tr.T("OK"), (s, e) =>
-                {
-                    Field f = AppState.Fields.Create(input.Text);
-                    AppState.OpenField(f);
-                    Refresh();
-                })
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                .Show();
+            Sheet.AskText(this, Tr.T("New field"), AppState.Fields.NextName(), name =>
+            {
+                Field f = AppState.Fields.Create(name);
+                AppState.OpenField(f);
+                Refresh();
+            });
         }
 
         private void EditField(Field f)
         {
             var box = new LinearLayout(this) { Orientation = Orientation.Vertical };
-            box.SetPadding(Dp(20), Dp(8), Dp(20), 0);
+            box.SetPadding(Dp(8), 0, Dp(8), Dp(8));
             FieldPreviewView preview = Preview(box, 220);
             List<Job> jobs = AppState.Jobs.Jobs.Where(j => j.FieldId == f.Id).ToList();
             Job last = jobs.FirstOrDefault();
@@ -255,48 +245,32 @@ namespace AgOpenGPS.Droid
             note.SetMinLines(2);
             note.Text = f.Note;
 
-            var buttons = new LinearLayout(this) { Orientation = Orientation.Horizontal };
-            box.AddView(buttons);
-            var scroll = new ScrollView(this);
-            scroll.AddView(box);
-            AlertDialog dialog = new AlertDialog.Builder(this)
-                .SetTitle(f.Name)
-                .SetView(scroll)
-                .SetPositiveButton(Tr.T("Save"), (s, e) =>
+            new Sheet(this, f.Name).Wide().Content(box)
+                .Button(Tr.T("Delete"), () => Sheet.Confirm(this, Tr.F("Delete {0}?", f.Name),
+                    Tr.T("Its boundary, lines and worked area are deleted. Its jobs stay in the job log."), Tr.T("Delete"), () =>
+                    {
+                        AppState.DeleteField(f);
+                        Refresh();
+                    }, danger: true), Sheet.Kind.Danger, left: true)
+                .Button(Tr.T("Export"), () =>
+                {
+                    string json = FieldExport.ToGeoJson(new[] { f }, id => AppState.Lines.LinesFor(id));
+                    FileSaver.Save(this, f.Name + ".geojson", "application/geo+json", System.Text.Encoding.UTF8.GetBytes(json), Tr.T("Field saved"));
+                }, left: true, close: false)
+                .Button(Tr.T("Open"), () =>
+                {
+                    AppState.OpenField(f);
+                    Finish(); // back to the driving screen, in that field
+                }, left: true)
+                .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
+                .Button(Tr.T("Save"), () =>
                 {
                     if (!string.IsNullOrWhiteSpace(name.Text) && name.Text.Trim() != f.Name) AppState.Fields.Rename(f.Id, name.Text);
                     AppState.Fields.SetDetails(f.Id, crop.Text, variety.Text, note.Text);
                     AppState.RefreshField();
                     Refresh();
-                })
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                .Create();
-            buttons.AddView(Ui.Button(this, Tr.T("Open"), () =>
-            {
-                AppState.OpenField(f);
-                dialog.Dismiss();
-                Finish(); // back to the driving screen, in that field
-            }, 44));
-            buttons.AddView(Ui.Button(this, Tr.T("Export"), () =>
-            {
-                string json = FieldExport.ToGeoJson(new[] { f }, id => AppState.Lines.LinesFor(id));
-                FileSaver.Save(this, f.Name + ".geojson", "application/geo+json", System.Text.Encoding.UTF8.GetBytes(json), Tr.T("Field saved"));
-            }, 44));
-            buttons.AddView(Ui.Button(this, Tr.T("Delete"), () =>
-            {
-                new AlertDialog.Builder(this)
-                    .SetTitle(Tr.F("Delete {0}?", f.Name))
-                    .SetMessage(Tr.T("Its boundary, lines and worked area are deleted. Its jobs stay in the job log."))
-                    .SetPositiveButton(Tr.T("Delete"), (s, e) =>
-                    {
-                        AppState.DeleteField(f);
-                        dialog.Dismiss();
-                        Refresh();
-                    })
-                    .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                    .Show();
-            }, 44));
-            dialog.Show();
+                }, Sheet.Kind.Primary)
+                .Show();
         }
 
         // ---------------------------------------------------------------- jobs
@@ -354,20 +328,16 @@ namespace AgOpenGPS.Droid
             Field f = AppState.Fields.Fields.FirstOrDefault(x => x.Id == j.FieldId);
             List<TrackPiece> track = AppState.Jobs.Track(j.Id);
             var box = new LinearLayout(this) { Orientation = Orientation.Vertical };
-            box.SetPadding(Dp(20), Dp(8), Dp(20), 0);
+            box.SetPadding(Dp(8), 0, Dp(8), Dp(8));
             Preview(box, 260).Show(f?.Boundary, null, track, j.ImplementWidth);
             box.AddView(Ui.Hint(this, TrackExport.Summary(j, Tr.T)));
             if (track.Count > 0)
                 box.AddView(Ui.Hint(this, string.Join("\n", track.Select((p, i) => Tr.F("Part {0}: {1} - {2}", i + 1,
                     p.StartUtc.ToLocalTime().ToString("HH:mm", Inv), p.EndUtc.ToLocalTime().ToString("HH:mm", Inv))))));
-            var scroll = new ScrollView(this);
-            scroll.AddView(box);
-            new AlertDialog.Builder(this)
-                .SetTitle(j.StartUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv) + "  " + j.FieldName + (string.IsNullOrEmpty(j.WorkType) ? "" : "  " + j.WorkType))
-                .SetView(scroll)
-                .SetPositiveButton(Tr.T("Edit..."), (s, e) => JobDialogs.Edit(this, j, Refresh))
-                .SetNeutralButton(Tr.T("Export..."), (s, e) => JobDialogs.Export(this, new[] { j }))
-                .SetNegativeButton(Tr.T("Close"), (s, e) => { })
+            new Sheet(this, JobDialogs.Title(j)).Wide().Content(box)
+                .Button(Tr.T("Export..."), () => JobDialogs.Export(this, new[] { j }), left: true)
+                .Button(Tr.T("Close"), null, Sheet.Kind.Quiet)
+                .Button(Tr.T("Edit..."), () => JobDialogs.Edit(this, j, Refresh), Sheet.Kind.Primary)
                 .Show();
         }
 
@@ -483,47 +453,30 @@ namespace AgOpenGPS.Droid
 
         private void EditLine(AbLine l, Field field)
         {
-            var b = new AlertDialog.Builder(this).SetTitle(l.Name);
             var box = new LinearLayout(this) { Orientation = Orientation.Vertical };
-            box.SetPadding(Dp(20), Dp(8), Dp(20), 0);
+            box.SetPadding(Dp(8), 0, Dp(8), Dp(8));
             Preview(box, 200).Show(field?.Boundary, new[] { l });
-            b.SetView(box);
-            b.SetPositiveButton(Tr.T("Use this line"), (s, e) =>
-            {
-                if (field != null && AppState.Fields.Active?.Id != field.Id) AppState.OpenField(field);
-                AppState.UseLine(l);
-                Finish();
-            });
-            b.SetNeutralButton(Tr.T("Delete"), (s, e) => new AlertDialog.Builder(this)
-                .SetTitle(Tr.F("Delete {0}?", l.Name))
-                .SetPositiveButton(Tr.T("Delete"), (s2, e2) =>
+            new Sheet(this, l.Name).Content(box)
+                .Button(Tr.T("Delete"), () => Sheet.Confirm(this, Tr.F("Delete {0}?", l.Name), null, Tr.T("Delete"), () =>
                 {
                     bool wasActive = AppState.Guidance.ActiveLine?.Id == l.Id;
                     AppState.Lines.Delete(l.Id);
                     if (wasActive) AppState.UseLine(null);
                     Refresh();
-                })
-                .SetNegativeButton(Tr.T("Cancel"), (s2, e2) => { })
-                .Show());
-            b.SetNegativeButton(Tr.T("Rename"), (s, e) =>
-            {
-                var input = new EditText(this) { Text = l.Name };
-                input.SetSingleLine(true);
-                var frame = new FrameLayout(this);
-                frame.SetPadding(Dp(20), Dp(8), Dp(20), 0);
-                frame.AddView(input);
-                new AlertDialog.Builder(this)
-                    .SetTitle(Tr.T("Rename"))
-                    .SetView(frame)
-                    .SetPositiveButton(Tr.T("OK"), (s2, e2) =>
-                    {
-                        AppState.Lines.Rename(l.Id, input.Text);
-                        Refresh();
-                    })
-                    .SetNegativeButton(Tr.T("Cancel"), (s2, e2) => { })
-                    .Show();
-            });
-            b.Show();
+                }, danger: true), Sheet.Kind.Danger, left: true)
+                .Button(Tr.T("Rename"), () => Sheet.AskText(this, Tr.T("Rename"), l.Name, name =>
+                {
+                    AppState.Lines.Rename(l.Id, name);
+                    Refresh();
+                }), left: true)
+                .Button(Tr.T("Close"), null, Sheet.Kind.Quiet)
+                .Button(Tr.T("Use this line"), () =>
+                {
+                    if (field != null && AppState.Fields.Active?.Id != field.Id) AppState.OpenField(field);
+                    AppState.UseLine(l);
+                    Finish();
+                }, Sheet.Kind.Primary)
+                .Show();
         }
 
         // ---------------------------------------------------------------- data

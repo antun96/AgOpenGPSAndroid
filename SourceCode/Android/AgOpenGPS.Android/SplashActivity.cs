@@ -76,30 +76,27 @@ namespace AgOpenGPS.Droid
             string shown = report.Length > 1500 ? report.Substring(0, 1500) + "..." : report;
             var text = new TextView(this) { Text = shown, TextSize = 12 };
             text.SetTextIsSelectable(true);
-            int pad = (int)(16 * Resources.DisplayMetrics.Density);
-            text.SetPadding(pad, pad, pad, pad);
-            var scroll = new ScrollView(this);
-            scroll.AddView(text);
-            new AlertDialog.Builder(this)
-                .SetTitle(Tr.T("Centriranje stopped last time"))
-                .SetView(scroll)
-                .SetCancelable(false)
-                .SetPositiveButton(Tr.T("Copy and continue"), (s, e) =>
-                {
-                    var clip = (ClipboardManager)GetSystemService(ClipboardService);
-                    clip.PrimaryClip = ClipData.NewPlainText("Centriranje error", report);
-                    Toast.MakeText(this, Tr.T("Copied: paste it in a message"), ToastLength.Long).Show();
-                    GoOn();
-                })
-                .SetNeutralButton(Tr.T("Reset settings"), (s, e) =>
+            text.SetTextColor(Color.ParseColor("#37474F"));
+            int pad = (int)(8 * Resources.DisplayMetrics.Density);
+            text.SetPadding(pad, 0, pad, pad);
+            Dialog dialog = new Sheet(this, Tr.T("Centriranje stopped last time"), Tr.T("Copy this and send it, so the problem can be fixed")).Content(text)
+                .Button(Tr.T("Reset settings"), () =>
                 {
                     // Settings only: fields, lines, jobs and worked areas stay.
                     GetSharedPreferences("agopengps", FileCreationMode.Private).Edit().Clear().Commit();
                     Toast.MakeText(this, Tr.T("Settings reset; fields and jobs are kept"), ToastLength.Long).Show();
                     GoOn();
-                })
-                .SetNegativeButton(Tr.T("Continue"), (s, e) => GoOn())
+                }, left: true)
+                .Button(Tr.T("Continue"), GoOn, Sheet.Kind.Quiet)
+                .Button(Tr.T("Copy and continue"), () =>
+                {
+                    var clip = (ClipboardManager)GetSystemService(ClipboardService);
+                    clip.PrimaryClip = ClipData.NewPlainText("Centriranje error", report);
+                    Toast.MakeText(this, Tr.T("Copied: paste it in a message"), ToastLength.Long).Show();
+                    GoOn();
+                }, Sheet.Kind.Primary)
                 .Show();
+            dialog.SetCancelable(false);
             return true;
         }
 

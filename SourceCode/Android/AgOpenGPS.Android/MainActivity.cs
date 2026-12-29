@@ -169,69 +169,81 @@ namespace AgOpenGPS.Droid
         {
             IReadOnlyList<Field> fields = AppState.Fields.Fields;
             Field open = AppState.Fields.Active;
-            // The fields, then one more entry to import outlines from a file.
-            // The fields, then: export all, import.
-            var items = new string[fields.Count + 2];
-            for (int i = 0; i < fields.Count; i++)
+            GnssFix fix = AppState.Guidance.GetSnapshot().Fix;
+            bool hasPos = fix != null && fix.HasPosition;
+
+            // Metres from the tractor to the field's edge (0 inside it); NaN without a position or boundary.
+            double Away(Field f)
             {
-                Field f = fields[i];
-                items[i] = Tr.F("{0}{1}   {2}, {3} lines", open != null && f.Id == open.Id ? "▶ " : "", f.Name,
-                    f.HasBoundary ? f.AreaHectares.ToString("0.00", Inv) + " ha" : Tr.T("no boundary"),
-                    AppState.Lines.LinesFor(f.Id).Count);
+                if (!hasPos || !f.HasBoundary) return double.NaN;
+                LocalPlane plane = f.CreatePlane();
+                List<GeoPoint> poly = f.BoundaryLocal(plane);
+                GeoPoint here = plane.ToLocal(fix.Latitude, fix.Longitude);
+                return Geometry.Contains(poly, here) ? 0 : Geometry.DistanceToEdge(poly, here);
             }
-            items[fields.Count] = Tr.T("Export all fields to a file...");
-            items[fields.Count + 1] = Tr.T("Import from file (GeoJSON / KML)...");
+            var rows = fields.Select(f => (Field: f, Away: Away(f)))
+                .OrderByDescending(x => open != null && x.Field.Id == open.Id)
+                .ThenBy(x => double.IsNaN(x.Away) ? double.MaxValue : x.Away)
+                .ToList();
 
-            var b = new AlertDialog.Builder(this)
-                .SetTitle(fields.Count == 0 ? Tr.T("No fields yet") : Tr.T("Fields"))
-                .SetPositiveButton(Tr.T("New field"), (s, e) => NewField(null))
-                .SetNegativeButton(Tr.T("Close"), (s, e) => { })
-                .SetItems(items, (s, e) =>
+            string subtitle = Tr.F("{0} fields", fields.Count) + (hasPos && fields.Count > 1 ? " · " + Tr.T("nearest first") : "");
+            var sheet = new Sheet(this, Tr.T("Fields"), subtitle).Wide();
+            if (fields.Count > 6) sheet.Search(Tr.T("Search"));
+            if (fields.Count == 0) sheet.Empty(Tr.T("No fields yet: press New field, or import a file."));
+            foreach (var (f, away) in rows)
+            {
+                bool isOpen = open != null && f.Id == open.Id;
+                var parts = new List<string>
                 {
-                    if (e.Which < fields.Count) ShowFieldActions(fields[e.Which]);
-                    else if (e.Which == fields.Count) ExportFields(fields, Tr.T("Centriranje fields"));
-                    else PickImportFile();
-                });
-            if (open != null) b.SetNeutralButton(Tr.T("Close field"), (s, e) => AppState.OpenField(null));
-            b.Show();
+                    f.HasBoundary ? f.AreaHectares.ToString("0.00", Inv) + " ha" : Tr.T("no boundary"),
+                    Tr.F("{0} lines", AppState.Lines.LinesFor(f.Id).Count),
+                };
+                if (!string.IsNullOrEmpty(f.Crop)) parts.Add(f.Crop);
+                string right = double.IsNaN(away) ? null : away < 1 ? Tr.T("here")
+                    : away < 1000 ? away.ToString("0", Inv) + " m" : (away / 1000).ToString("0.0", Inv) + " km";
+                var icon = new ShapeIcon(this, f.HasBoundary ? f.BoundaryLocal(f.CreatePlane()) : null, isOpen ? "#2E7D32" : "#1565C0", Tr.T("no boundary"));
+                sheet.Row(f.Name, string.Join(" · ", parts), () => AppState.OpenField(f), icon, right,
+                    isOpen ? Tr.T("OPEN") : null, isOpen, FieldMenu(f));
+            }
+            sheet.Button(Tr.T("+ New field"), () => NewField(null), Sheet.Kind.Primary, left: true)
+                .Button(Tr.T("Import..."), PickImportFile, left: true);
+            if (fields.Count > 0) sheet.Button(Tr.T("Export all..."), () => ExportFields(fields, Tr.T("Centriranje fields")), left: true);
+            if (open != null) sheet.Button(Tr.T("Close field"), () => AppState.OpenField(null));
+            sheet.Button(Tr.T("Done"), null, Sheet.Kind.Quiet).Show();
         }
 
-        private void ShowFieldActions(Field field)
+        /// <summary>The ⋮ menu of a field in the list.</summary>
+        private List<(string, Action, bool)> FieldMenu(Field field)
         {
-            new AlertDialog.Builder(this)
-                .SetTitle(field.Name)
-                .SetItems(new[] { Tr.T("Open"), Tr.T("Rename"), Tr.T("Clear worked area"), Tr.T("Export to a file..."), Tr.T("Delete") }, (s, e) =>
+            var menu = new List<(string, Action, bool)>
+            {
+                (Tr.T("Open"), () => AppState.OpenField(field), false),
+                (Tr.T("Rename"), () => AskText(Tr.T("Rename field"), field.Name, name =>
                 {
-                    switch (e.Which)
-                    {
-                        case 0: AppState.OpenField(field); break;
-                        case 1:
-                            AskText(Tr.T("Rename field"), field.Name, name =>
-                            {
-                                AppState.Fields.Rename(field.Id, name);
-                                AppState.RefreshField();
-                            });
-                            break;
-                        case 2:
-                            if (AppState.Fields.Active?.Id != field.Id)
-                            {
-                                Toast_(Tr.T("Open the field first"));
-                                break;
-                            }
-                            Confirm(Tr.F("Clear the worked area of {0}?", field.Name), Tr.T("Use this to start the next job in this field."),
-                                Tr.T("Clear"), AppState.ClearCoverage);
-                            break;
-                        case 3:
-                            ExportFields(new[] { field }, field.Name);
-                            break;
-                        case 4:
-                            Confirm(Tr.F("Delete {0}?", field.Name), Tr.F("Its boundary and its {0} lines are deleted too.",
-                                AppState.Lines.LinesFor(field.Id).Count), Tr.T("Delete"), () => AppState.DeleteField(field));
-                            break;
-                    }
-                })
-                .Show();
+                    AppState.Fields.Rename(field.Id, name);
+                    AppState.RefreshField();
+                }), false),
+            };
+            if (field.HasBoundary)
+                menu.Add((Tr.T("Edit boundary on the map"), () =>
+                {
+                    if (AppState.Fields.Active?.Id != field.Id) AppState.OpenField(field);
+                    StartEditBoundary();
+                }, false));
+            menu.Add((Tr.T("Clear worked area"), () => Confirm(Tr.F("Clear the worked area of {0}?", field.Name),
+                Tr.T("Use this to start the next job in this field."), Tr.T("Clear"), () =>
+                {
+                    if (AppState.Fields.Active?.Id != field.Id) AppState.OpenField(field);
+                    AppState.ClearCoverage();
+                }), false));
+            menu.Add((Tr.T("Export to a file..."), () => ExportFields(new[] { field }, field.Name), false));
+            menu.Add((Tr.T("Delete"), () => Confirm(Tr.F("Delete {0}?", field.Name),
+                Tr.F("Its boundary and its {0} lines are deleted too.", AppState.Lines.LinesFor(field.Id).Count),
+                Tr.T("Delete"), () => AppState.DeleteField(field)), true));
+            return menu;
         }
+
+
 
         private const int ImportRequest = 2;
 
@@ -316,17 +328,18 @@ namespace AgOpenGPS.Droid
         {
             IReadOnlyList<Job> jobs = AppState.Jobs.Jobs;
             Job current = AppState.Jobs.Current;
-            string[] items = jobs.Select(j => JobDialogs.Line(j, current)).ToArray();
-            var b = new AlertDialog.Builder(this)
-                .SetTitle(jobs.Count == 0 ? Tr.T("No jobs yet: a job starts with Work: ON in a field") : Tr.T("Jobs"))
-                .SetNegativeButton(Tr.T("Close"), (s, e) => { });
-            if (jobs.Count > 0)
+            var sheet = new Sheet(this, Tr.T("Jobs"), jobs.Count > 0 ? Tr.F("{0} jobs", jobs.Count) : null).Wide();
+            if (jobs.Count > 6) sheet.Search(Tr.T("Search"));
+            if (jobs.Count == 0) sheet.Empty(Tr.T("No jobs yet: a job starts with Work: ON in a field"));
+            foreach (Job j in jobs)
             {
-                b.SetItems(items, (s, e) => JobDialogs.Edit(this, jobs[e.Which]));
-                b.SetPositiveButton(Tr.T("Export..."), (s, e) => JobDialogs.Export(this, jobs));
+                bool running = current != null && j.Id == current.Id;
+                sheet.Row(JobDialogs.Title(j), JobDialogs.Details(j), () => JobDialogs.Edit(this, j), null,
+                    j.Hectares.ToString("0.00", Inv) + " ha", running ? Tr.T("RUNNING") : null, running);
             }
-            if (current != null) b.SetNeutralButton(Tr.T("End job"), (s, e) => AppState.Jobs.EndJob());
-            b.Show();
+            if (jobs.Count > 0) sheet.Button(Tr.T("Export..."), () => JobDialogs.Export(this, jobs), left: true);
+            if (current != null) sheet.Button(Tr.T("End job"), () => AppState.Jobs.EndJob());
+            sheet.Button(Tr.T("Done"), null, Sheet.Kind.Quiet).Show();
         }
 
         // ---------------------------------------------------------------- field markers
@@ -336,17 +349,20 @@ namespace AgOpenGPS.Droid
         /// <summary>Marks the spot where the tractor is: one tap for what it is.</summary>
         private void MarkSpot()
         {
-            string[] names = MarkerKinds.Select(k => Tr.T(FieldMarker.KindName(k))).ToArray();
-            new AlertDialog.Builder(this)
-                .SetTitle(Tr.T("Mark this spot as"))
-                .SetItems(names, (s, e) =>
+            var sheet = new Sheet(this, Tr.T("Mark this spot as"), Tr.T("Where the tractor is now"));
+            string[] icons = { "🪨", "💧", "⚡", "🕳", "📍" };
+            for (int i = 0; i < MarkerKinds.Length; i++)
+            {
+                MarkerKind kind = MarkerKinds[i];
+                string name = Tr.T(FieldMarker.KindName(kind));
+                sheet.Option(name, null, () =>
                 {
-                    FieldMarker m = AppState.AddMarker(MarkerKinds[e.Which]);
+                    FieldMarker m = AppState.AddMarker(kind);
                     if (m == null) Toast_(Tr.T("No position yet"));
-                    else Toast_(Tr.F("{0} marked. Tap it on the map to add a note or delete it.", names[e.Which]), true);
-                })
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                .Show();
+                    else Toast_(Tr.F("{0} marked. Tap it on the map to add a note or delete it.", name), true);
+                }, icon: icons[i]);
+            }
+            sheet.Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet).Show();
         }
 
         /// <summary>A marker tapped on the map: change what it is, its note, or delete it.</summary>
@@ -354,7 +370,7 @@ namespace AgOpenGPS.Droid
         {
             int pad = Dp(20);
             var box = new LinearLayout(this) { Orientation = Orientation.Vertical };
-            box.SetPadding(pad, Dp(8), pad, 0);
+            box.SetPadding(Dp(8), 0, Dp(8), Dp(8));
             var kinds = new Spinner(this);
             var ad = new ArrayAdapter<string>(this, global::Android.Resource.Layout.SimpleSpinnerItem,
                 MarkerKinds.Select(k => Tr.T(FieldMarker.KindName(k))).ToList());
@@ -366,12 +382,10 @@ namespace AgOpenGPS.Droid
             note.InputType = global::Android.Text.InputTypes.ClassText | global::Android.Text.InputTypes.TextFlagCapSentences;
             box.AddView(note);
             box.AddView(Ui.Hint(this, Tr.F("Marked {0}", m.CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv))));
-            new AlertDialog.Builder(this)
-                .SetTitle(Tr.T("Field marker"))
-                .SetView(box)
-                .SetPositiveButton(Tr.T("Save"), (s, e) => AppState.Markers.Update(m.Id, MarkerKinds[Math.Max(0, kinds.SelectedItemPosition)], note.Text))
-                .SetNeutralButton(Tr.T("Delete"), (s, e) => AppState.Markers.Delete(m.Id))
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
+            new Sheet(this, Tr.T("Field marker")).Content(box)
+                .Button(Tr.T("Delete"), () => AppState.Markers.Delete(m.Id), Sheet.Kind.Danger, left: true)
+                .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
+                .Button(Tr.T("Save"), () => AppState.Markers.Update(m.Id, MarkerKinds[Math.Max(0, kinds.SelectedItemPosition)], note.Text), Sheet.Kind.Primary)
                 .Show();
         }
 
@@ -411,14 +425,14 @@ namespace AgOpenGPS.Droid
         /// <summary>First: drive the whole edge, or mark only the corners.</summary>
         private void ChooseBoundaryMode()
         {
-            new AlertDialog.Builder(this)
-                .SetTitle(Tr.T("How to record the boundary?"))
-                .SetItems(new[] { Tr.T("Drive along the edge"), Tr.T("Corners (straight sides)"), Tr.T("Draw on the map (tap the corners)") },
-                    (s, e) =>
-                    {
-                        if (e.Which == 2) StartDrawing();
-                        else ChooseBoundarySide(e.Which == 1 ? BoundaryMode.Corners : BoundaryMode.Drive);
-                    })
+            new Sheet(this, Tr.T("How to record the boundary?"))
+                .Option(Tr.T("Drive along the edge"), Tr.T("Drive round the field with the implement up; the path becomes the boundary."),
+                    () => ChooseBoundarySide(BoundaryMode.Drive), icon: "🚜")
+                .Option(Tr.T("Corners (straight sides)"), Tr.T("Drive to each corner and press Corner; straight lines join them."),
+                    () => ChooseBoundarySide(BoundaryMode.Corners), icon: "📐")
+                .Option(Tr.T("Draw on the map (tap the corners)"), Tr.T("Tap the corners on the satellite map, without driving."),
+                    StartDrawing, icon: "✏️")
+                .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
                 .Show();
         }
 
@@ -531,26 +545,24 @@ namespace AgOpenGPS.Droid
         private void ChooseBoundarySide(BoundaryMode mode)
         {
             double half = AppState.Settings.WorkingWidthMeters / 2;
-            string[] items =
+            void Start(BoundarySide side)
             {
-                Tr.T("Antenna path"),
-                string.Format(Inv, Tr.T("Left end of implement ({0:0.0} m left)"), half),
-                string.Format(Inv, Tr.T("Right end of implement ({0:0.0} m right)"), half),
-            };
-            new AlertDialog.Builder(this)
-                .SetTitle(Tr.T("What follows the field edge?"))
-                .SetItems(items, (s, e) =>
+                if (!AppState.Guidance.StartBoundary(side, mode))
                 {
-                    var side = (BoundarySide)e.Which;
-                    if (!AppState.Guidance.StartBoundary(side, mode))
-                    {
-                        Toast_(Tr.T("No position yet"));
-                        return;
-                    }
-                    Toast_(mode == BoundaryMode.Corners
-                        ? Tr.T("Drive to the first corner and press Corner. After the last corner press Finish.")
-                        : Tr.T("Drive round the field with the implement up, then press Finish near where you started"), true);
-                })
+                    Toast_(Tr.T("No position yet"));
+                    return;
+                }
+                Toast_(mode == BoundaryMode.Corners
+                    ? Tr.T("Drive to the first corner and press Corner. After the last corner press Finish.")
+                    : Tr.T("Drive round the field with the implement up, then press Finish near where you started"), true);
+            }
+            new Sheet(this, Tr.T("What follows the field edge?"), Tr.T("The implement offsets from its settings are included."))
+                .Option(Tr.T("Antenna path"), Tr.T("The middle of the implement drives on the edge."), () => Start(BoundarySide.Antenna))
+                .Option(string.Format(Inv, Tr.T("Left end of implement ({0:0.0} m left)"), half), Tr.T("The left end of the implement drives on the edge."),
+                    () => Start(BoundarySide.LeftOfImplement))
+                .Option(string.Format(Inv, Tr.T("Right end of implement ({0:0.0} m right)"), half), Tr.T("The right end of the implement drives on the edge."),
+                    () => Start(BoundarySide.RightOfImplement))
+                .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
                 .Show();
         }
 
@@ -628,85 +640,42 @@ namespace AgOpenGPS.Droid
                     : Tr.F("No lines in {0} yet: press A, drive, press B", field.Name), true);
                 return;
             }
-
-            var items = new string[lines.Count];
-            for (int i = 0; i < lines.Count; i++)
+            var sheet = new Sheet(this, title, Tr.T("Tap a line to drive on it")).Wide();
+            if (lines.Count > 6) sheet.Search(Tr.T("Search"));
+            foreach (AbLine l in lines)
             {
-                AbLine l = lines[i];
-                items[i] = string.Format(Inv, "{0}{1}   {2}, {3:0} m, {4:0}°",
-                    active != null && l.Id == active.Id ? "▶ " : "", l.Name,
-                    l.Kind == LineKind.Curve ? Tr.T("curve") : Tr.T("straight"), l.LengthMeters, l.HeadingDegrees);
-            }
-
-            new AlertDialog.Builder(this)
-                .SetTitle(title)
-                .SetItems(items, (s, e) => ShowLineActions(lines[e.Which]))
-                .SetNeutralButton(Tr.T("No line"), (s, e) => AppState.UseLine(null))
-                .SetNegativeButton(Tr.T("Close"), (s, e) => { })
-                .Show();
-        }
-
-        private void ShowLineActions(AbLine line)
-        {
-            new AlertDialog.Builder(this)
-                .SetTitle(line.Name)
-                .SetItems(new[] { Tr.T("Use this line"), Tr.T("Rename"), Tr.T("Delete") }, (s, e) =>
+                bool inUse = active != null && l.Id == active.Id;
+                string details = string.Format(Inv, "{0} · {1:0} m · {2:0}°", l.Kind == LineKind.Curve ? Tr.T("curve") : Tr.T("straight"), l.LengthMeters, l.HeadingDegrees);
+                var menu = new List<(string, Action, bool)>
                 {
-                    switch (e.Which)
+                    (Tr.T("Use this line"), () => AppState.UseLine(l), false),
+                    (Tr.T("Rename"), () => AskText(Tr.T("Rename line"), l.Name, name =>
                     {
-                        case 0: AppState.UseLine(line); break;
-                        case 1:
-                            AskText(Tr.T("Rename line"), line.Name, name =>
-                            {
-                                AppState.Lines.Rename(line.Id, name);
-                                if (AppState.Guidance.ActiveLine?.Id == line.Id) AppState.UseLine(AppState.Lines.Active);
-                            });
-                            break;
-                        case 2:
-                            Confirm(Tr.F("Delete {0}?", line.Name), null, Tr.T("Delete"), () =>
-                            {
-                                bool wasActive = AppState.Guidance.ActiveLine?.Id == line.Id;
-                                AppState.Lines.Delete(line.Id);
-                                if (wasActive) AppState.UseLine(null);
-                            });
-                            break;
-                    }
-                })
-                .Show();
+                        AppState.Lines.Rename(l.Id, name);
+                        if (AppState.Guidance.ActiveLine?.Id == l.Id) AppState.UseLine(AppState.Lines.Active);
+                    }), false),
+                    (Tr.T("Delete"), () => Confirm(Tr.F("Delete {0}?", l.Name), null, Tr.T("Delete"), () =>
+                    {
+                        bool wasActive = AppState.Guidance.ActiveLine?.Id == l.Id;
+                        AppState.Lines.Delete(l.Id);
+                        if (wasActive) AppState.UseLine(null);
+                    }), true),
+                };
+                sheet.Row(l.Name, details, () => AppState.UseLine(l), null, null, inUse ? Tr.T("IN USE") : null, inUse, menu);
+            }
+            if (active != null) sheet.Button(Tr.T("No line"), () => AppState.UseLine(null), left: true);
+            sheet.Button(Tr.T("Done"), null, Sheet.Kind.Quiet).Show();
         }
+
+
 
         // ---------------------------------------------------------------- dialogs
 
-        private void AskText(string title, string initial, Action<string> ok)
-        {
-            var input = new EditText(this) { Text = initial };
-            input.SetSingleLine(true);
-            input.SetSelectAllOnFocus(true);
-            var frame = new FrameLayout(this);
-            frame.SetPadding(Ui.Dp(this, 20), Ui.Dp(this, 8), Ui.Dp(this, 20), 0);
-            frame.AddView(input);
+        private void AskText(string title, string initial, Action<string> ok) => Sheet.AskText(this, title, initial, ok);
 
-            new AlertDialog.Builder(this)
-                .SetTitle(title)
-                .SetView(frame)
-                .SetPositiveButton(Tr.T("OK"), (s, e) =>
-                {
-                    string text = input.Text?.Trim();
-                    ok(string.IsNullOrEmpty(text) ? initial : text);
-                })
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
-                .Show();
-        }
-
+        /// <summary>A yes/no question; Delete, Clear and Discard show in red.</summary>
         private void Confirm(string title, string message, string yes, Action action)
-        {
-            var b = new AlertDialog.Builder(this)
-                .SetTitle(title)
-                .SetPositiveButton(yes, (s, e) => action())
-                .SetNegativeButton(Tr.T("Cancel"), (s, e) => { });
-            if (message != null) b.SetMessage(message);
-            b.Show();
-        }
+            => Sheet.Confirm(this, title, message, yes, action, yes == Tr.T("Delete") || yes == Tr.T("Clear") || yes == Tr.T("Discard"));
 
         // ---------------------------------------------------------------- refresh, 10 Hz
 
