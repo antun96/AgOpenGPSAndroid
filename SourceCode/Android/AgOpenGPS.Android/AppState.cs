@@ -140,18 +140,57 @@ namespace AgOpenGPS.Droid
                 _context = context.ApplicationContext;
                 Settings = new AppSettings(_context);
                 string dir = _context.FilesDir.AbsolutePath;
-                Lines = new AbLineStore(Path.Combine(dir, "ablines.json"));
-                Fields = new FieldStore(Path.Combine(dir, "fields.json"));
                 Map = new MapTileProvider(Path.Combine(dir, "maptiles"));
-                Jobs = new JobLog(Path.Combine(dir, "jobs.json"));
-                Implements = new ImplementStore(Path.Combine(dir, Backup.ImplementsFile));
-                Markers = new MarkerStore(Path.Combine(dir, Backup.MarkersFile));
-                MigrateImplement();
+                LoadStores(dir);
                 ApplySettings();
+                OpenSavedField();
+            }
+        }
+
+        /// <summary>
+        /// Loads fields, lines, jobs, implements and markers. A file that cannot be read is moved
+        /// aside (kept, renamed) and noted in the crash log, so one bad file does not stop the app.
+        /// </summary>
+        private static void LoadStores(string dir)
+        {
+            Lines = SafeLoad(Path.Combine(dir, Backup.LinesFile), p => new AbLineStore(p));
+            Fields = SafeLoad(Path.Combine(dir, Backup.FieldsFile), p => new FieldStore(p));
+            Jobs = SafeLoad(Path.Combine(dir, Backup.JobsFile), p => new JobLog(p));
+            Implements = SafeLoad(Path.Combine(dir, Backup.ImplementsFile), p => new ImplementStore(p));
+            Markers = SafeLoad(Path.Combine(dir, Backup.MarkersFile), p => new MarkerStore(p));
+            try { MigrateImplement(); }
+            catch (Exception ex) { CrashLog.Record(ex, "Could not set up the implements"); }
+        }
+
+        private static T SafeLoad<T>(string path, Func<string, T> load)
+        {
+            try { return load(path); }
+            catch (Exception ex)
+            {
+                CrashLog.Record(ex, "Could not read " + Path.GetFileName(path) + ": moved aside, started without it");
+                try { File.Move(path, path + ".unreadable-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture), true); }
+                catch (Exception) { /* leave it */ }
+                return load(path);
+            }
+        }
+
+        /// <summary>Opens the field and line that were open last; if that fails, starts with no field open.</summary>
+        private static void OpenSavedField()
+        {
+            try
+            {
                 Guidance.SetActiveField(Fields.Active);
                 Guidance.SetCoverage(LoadCoverage(Fields.Active));
                 AbLine line = Lines.Active;
                 Guidance.SetActiveLine(line != null && line.FieldId == Fields.Active?.Id ? line : null);
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Record(ex, "Could not open the last field: started with no field open");
+                try { Fields.SetActive(null); } catch (Exception) { }
+                Guidance.SetActiveField(null);
+                Guidance.SetCoverage(null);
+                Guidance.SetActiveLine(null);
             }
         }
 
@@ -349,17 +388,9 @@ namespace AgOpenGPS.Droid
                     File.WriteAllBytes(path, f.Value);
                 }
 
-                Lines = new AbLineStore(Path.Combine(dir, Backup.LinesFile));
-                Fields = new FieldStore(Path.Combine(dir, Backup.FieldsFile));
-                Jobs = new JobLog(Path.Combine(dir, Backup.JobsFile));
-                Implements = new ImplementStore(Path.Combine(dir, Backup.ImplementsFile));
-                Markers = new MarkerStore(Path.Combine(dir, Backup.MarkersFile));
-                MigrateImplement(); // an older backup without implements
-                Guidance.SetActiveField(Fields.Active);
-                Guidance.SetCoverage(LoadCoverage(Fields.Active));
-                AbLine line = Lines.Active;
-                Guidance.SetActiveLine(line != null && line.FieldId == Fields.Active?.Id ? line : null);
-                MoveSimulatorToField();
+                LoadStores(dir); // MigrateImplement covers an older backup without implements
+                OpenSavedField();
+                try { MoveSimulatorToField(); } catch (Exception ex) { CrashLog.Record(ex, "Could not move the simulator to the field"); }
             }
         }
 
@@ -489,7 +520,16 @@ namespace AgOpenGPS.Droid
         private static string CoveragePath(Field field)
             => Path.Combine(_context.FilesDir.AbsolutePath, "coverage", field.Id + ".bin");
 
-        private static CoverageMap LoadCoverage(Field field) => field == null ? null : CoverageMap.Load(CoveragePath(field));
+        private static CoverageMap LoadCoverage(Field field)
+        {
+            if (field == null) return null;
+            try { return CoverageMap.Load(CoveragePath(field)); }
+            catch (Exception ex)
+            {
+                CrashLog.Record(ex, "Could not read the worked area of " + field.Name + ": shown empty");
+                return null;
+            }
+        }
 
         public static void SetWorking(bool on)
         {

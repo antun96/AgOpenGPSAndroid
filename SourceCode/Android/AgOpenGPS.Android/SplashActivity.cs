@@ -33,6 +33,7 @@ namespace AgOpenGPS.Droid
                 return;
             }
             _shownThisRun = true;
+            if (ShowLastCrash()) return;
 
             var root = new FrameLayout(this);
             root.SetBackgroundColor(Color.ParseColor("#0B1A3D"));
@@ -61,6 +62,45 @@ namespace AgOpenGPS.Droid
                 else GoOn();
             }
             _ui.Post(Tick);
+        }
+
+        /// <summary>
+        /// After a crash: what went wrong, with Copy (to send it), Reset settings (keeps fields and
+        /// jobs) and Continue. True while the question is shown.
+        /// </summary>
+        private bool ShowLastCrash()
+        {
+            string report = CrashLog.Take();
+            if (report == null) return false;
+            try { Tr.SetLanguage(new AppSettings(this).Language); } catch (Exception) { /* the settings may be the problem */ }
+            string shown = report.Length > 1500 ? report.Substring(0, 1500) + "..." : report;
+            var text = new TextView(this) { Text = shown, TextSize = 12 };
+            text.SetTextIsSelectable(true);
+            int pad = (int)(16 * Resources.DisplayMetrics.Density);
+            text.SetPadding(pad, pad, pad, pad);
+            var scroll = new ScrollView(this);
+            scroll.AddView(text);
+            new AlertDialog.Builder(this)
+                .SetTitle(Tr.T("Centriranje stopped last time"))
+                .SetView(scroll)
+                .SetCancelable(false)
+                .SetPositiveButton(Tr.T("Copy and continue"), (s, e) =>
+                {
+                    var clip = (ClipboardManager)GetSystemService(ClipboardService);
+                    clip.PrimaryClip = ClipData.NewPlainText("Centriranje error", report);
+                    Toast.MakeText(this, Tr.T("Copied: paste it in a message"), ToastLength.Long).Show();
+                    GoOn();
+                })
+                .SetNeutralButton(Tr.T("Reset settings"), (s, e) =>
+                {
+                    // Settings only: fields, lines, jobs and worked areas stay.
+                    GetSharedPreferences("agopengps", FileCreationMode.Private).Edit().Clear().Commit();
+                    Toast.MakeText(this, Tr.T("Settings reset; fields and jobs are kept"), ToastLength.Long).Show();
+                    GoOn();
+                })
+                .SetNegativeButton(Tr.T("Continue"), (s, e) => GoOn())
+                .Show();
+            return true;
         }
 
         private void GoOn()

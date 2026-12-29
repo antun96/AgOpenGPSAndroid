@@ -614,6 +614,14 @@ namespace AgOpenGPS.Droid
             ["A boundary needs at least 3 corners"] = "Međa treba barem 3 kuta",
             ["The boundary crosses itself: move a corner so the edges do not cross"] = "Međa se sama križa: pomaknite kut tako da se stranice ne križaju",
             ["The boundary is too small (under 100 m²)"] = "Međa je premala (ispod 100 m²)",
-        };
+                    // Crash report and safe start
+            ["Centriranje stopped last time"] = "Centriranje se prošli put zaustavilo",
+            ["Copy and continue"] = "Kopiraj i nastavi",
+            ["Copied: paste it in a message"] = "Kopirano: zalijepite u poruku",
+            ["Reset settings"] = "Poništi postavke",
+            ["Settings reset; fields and jobs are kept"] = "Postavke poništene; parcele i poslovi su sačuvani",
+            ["Restoring failed: {0}"] = "Vraćanje nije uspjelo: {0}",
+            ["Continue"] = "Nastavi",
+};
     }
 }

@@ -85,9 +85,18 @@ namespace AgOpenGPS.Droid
                     .SetMessage(Tr.F("The backup has {0} fields and {1} jobs. All settings, fields, lines, jobs, tracks and worked areas on this tablet are replaced by it. The paired Bluetooth device is kept.", fields, jobs))
                     .SetPositiveButton(Tr.T("Replace"), (s, e) =>
                     {
-                        AppState.Settings.ImportAll(settings);
-                        AppState.ReloadSettings();
-                        AppState.ReplaceData(files);
+                        try
+                        {
+                            AppState.Settings.ImportAll(settings);
+                            AppState.ReloadSettings();
+                            AppState.ReplaceData(files);
+                        }
+                        catch (Exception ex)
+                        {
+                            CrashLog.Record(ex, "Restore failed");
+                            Toast.MakeText(a, Tr.F("Restoring failed: {0}", ex.Message), ToastLength.Long).Show();
+                            return;
+                        }
                         Done();
                     })
                     .SetNegativeButton(Tr.T("Cancel"), (s, e) => { })
