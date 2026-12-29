@@ -1,6 +1,7 @@
-# AgOpenGPS Android
+# Centriranje
 
-An Android tablet port of [AgOpenGPS](https://github.com/agopengps-official/AgOpenGPS), the open
+**Centriranje** (Croatian for "centring") is GPS guidance for tractors on an Android tablet: an
+Android port of [AgOpenGPS](https://github.com/agopengps-official/AgOpenGPS), the open
 source GPS guidance and section control software for agriculture.
 
 This repository holds only the Android app. The Windows (WinForms) application it started from was

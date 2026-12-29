@@ -1,4 +1,14 @@
-# AgOpenGPS for Android – User guide
+# Centriranje – User guide
+
+Centriranje is GPS guidance for tractors on an Android tablet. It works with AgOpenGPS modules, bridges and AgIO.
+
+### Moving from the old app
+
+Up to version 0.14 the app was called *AgOpenGPS*. Centriranje installs as a new app next to it, so your data has to be moved once:
+
+1. In the old app: **☰ Menu → Records → Data**, make a backup.
+2. In Centriranje: **☰ Menu → Records → Data**, restore that backup.
+3. Check your fields and lines, then uninstall the old app.
 
 ## What you need
 

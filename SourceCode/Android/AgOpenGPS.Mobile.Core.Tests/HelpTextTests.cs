@@ -24,8 +24,8 @@ namespace AgOpenGPS.Mobile.Core.Tests
             Assert.That(HelpText.MarkdownToHtml("a*b and 2 * 3"), Does.Not.Contain("<i>"));
         }
 
-        [TestCase("user-guide.en.md", "<h2>AgOpenGPS for Android")]
-        [TestCase("user-guide.hr.md", "<h2>AgOpenGPS za Android")]
+        [TestCase("user-guide.en.md", "<h2>Centriranje – User guide")]
+        [TestCase("user-guide.hr.md", "<h2>Centriranje – Upute")]
         public void TheRealGuides_Convert(string file, string start)
         {
             // The guides live in docs/ at the repository root; the app embeds the same files.

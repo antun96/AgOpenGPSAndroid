@@ -2,7 +2,8 @@
 
 ## Quick Start
 
-Android tablet port of AgOpenGPS (GPS guidance for agriculture), C# on .NET 10 (`net10.0-android`).
+**Centriranje**: Android tablet port of AgOpenGPS (GPS guidance for agriculture), C# on .NET 10 (`net10.0-android`).
+Package `hr.centriranje.app`. Keep "AgOpenGPS" only where it names the protocol, modules or upstream project.
 The Windows WinForms app was removed from this repository; it is in git history and upstream at
 agopengps-official/AgOpenGPS.
 

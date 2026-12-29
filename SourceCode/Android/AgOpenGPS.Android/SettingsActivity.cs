@@ -329,7 +329,7 @@ namespace AgOpenGPS.Droid
                 }
                 catch (Java.Lang.SecurityException)
                 {
-                    names.Add(Tr.T("Allow 'Nearby devices' for AgOpenGPS in Android settings"));
+                    names.Add(Tr.T("Allow 'Nearby devices' for Centriranje in Android settings"));
                 }
                 if (names.Count == 0) names.Add(Tr.T("No paired devices - press Pair..."));
             }

@@ -37,7 +37,7 @@ The app works out by itself what the link carries, so either kind of device work
 
 **From GitHub:** every push that touches this folder runs the *Android* workflow
 (`.github/workflows/android.yml`). Open the run under **Actions** and download the
-`AgOpenGPS-Android` artifact. It contains `org.agopengps.android-Signed.apk`.
+`Centriranje-Android` artifact. It contains `hr.centriranje.app-Signed.apk`.
 
 **Build it yourself (Windows):**
 

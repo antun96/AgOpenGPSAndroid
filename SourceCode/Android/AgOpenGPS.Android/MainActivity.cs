@@ -189,7 +189,7 @@ namespace AgOpenGPS.Droid
                 .SetItems(items, (s, e) =>
                 {
                     if (e.Which < fields.Count) ShowFieldActions(fields[e.Which]);
-                    else if (e.Which == fields.Count) ExportFields(fields, Tr.T("AgOpenGPS fields"));
+                    else if (e.Which == fields.Count) ExportFields(fields, Tr.T("Centriranje fields"));
                     else PickImportFile();
                 });
             if (open != null) b.SetNeutralButton(Tr.T("Close field"), (s, e) => AppState.OpenField(null));

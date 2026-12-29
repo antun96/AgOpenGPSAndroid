@@ -266,7 +266,7 @@ namespace AgOpenGPS.Droid
             ["Fields"] = "Parcele",
             ["New field"] = "Nova parcela",
             ["Close"] = "Zatvori",
-            ["AgOpenGPS fields"] = "AgOpenGPS parcele",
+            ["Centriranje fields"] = "Centriranje parcele",
             ["Close field"] = "Zatvori parcelu",
             ["Open"] = "Otvori",
             ["Rename"] = "Preimenuj",
@@ -375,7 +375,7 @@ namespace AgOpenGPS.Droid
             ["This tablet has no Bluetooth"] = "Ovaj tablet nema Bluetooth",
             ["Bluetooth is off - turn it on and press Refresh"] = "Bluetooth je isključen - uključite ga i pritisnite Osvježi",
             ["(no name)"] = "(bez naziva)",
-            ["Allow 'Nearby devices' for AgOpenGPS in Android settings"] = "Dopustite 'Uređaji u blizini' za AgOpenGPS u postavkama Androida",
+            ["Allow 'Nearby devices' for Centriranje in Android settings"] = "Dopustite 'Uređaji u blizini' za Centriranje u postavkama Androida",
             ["No paired devices - press Pair..."] = "Nema uparenih uređaja - pritisnite Upari...",
             ["Bluetooth: not connected"] = "Bluetooth: nije spojeno",
             ["{0}: {1} - {2}"] = "{0}: {1} - {2}",
@@ -496,7 +496,7 @@ namespace AgOpenGPS.Droid
             ["All settings are replaced; {0} fields are added (existing fields stay). The paired Bluetooth device is kept."] = "Sve se postavke zamjenjuju; dodaje se parcela: {0} (postojeće ostaju). Upareni Bluetooth uređaj ostaje.",
             ["Restore"] = "Vrati",
             ["Backup restored"] = "Kopija vraćena",
-            ["Not an AgOpenGPS backup file"] = "Nije AgOpenGPS datoteka sigurnosne kopije",
+            ["Not a Centriranje backup file"] = "Nije Centriranje datoteka sigurnosne kopije",
 
             // ---------------------------------------------------------------- corner mode
             ["How to record the boundary?"] = "Kako snimiti među?",
@@ -531,7 +531,7 @@ namespace AgOpenGPS.Droid
 
             // ---------------------------------------------------------------- notification
             ["Receiver connection"] = "Veza s prijemnikom",
-            ["Shown while AgOpenGPS is connected to the receiver"] = "Prikazuje se dok je AgOpenGPS spojen s prijemnikom",
+            ["Shown while Centriranje is connected to the receiver"] = "Prikazuje se dok je Centriranje spojeno s prijemnikom",
             ["Connected, no position"] = "Spojeno, nema pozicije",
             ["Reconnecting to the receiver"] = "Ponovno spajanje s prijemnikom",
             ["  ·  NTRIP: {0}"] = "  ·  NTRIP: {0}",

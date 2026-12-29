@@ -112,12 +112,12 @@ namespace AgOpenGPS.Mobile.Core
             files = null;
             JsonDocument doc;
             try { doc = JsonDocument.Parse(text ?? ""); }
-            catch (JsonException) { throw new FormatException("Not an AgOpenGPS backup file"); }
+            catch (JsonException) { throw new FormatException("Not a Centriranje backup file"); }
             using (doc)
             {
                 JsonElement root = doc.RootElement;
                 if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out JsonElement t) || t.GetString() != Type)
-                    throw new FormatException("Not an AgOpenGPS backup file");
+                    throw new FormatException("Not a Centriranje backup file");
                 if (root.TryGetProperty("settings", out JsonElement s) && s.ValueKind == JsonValueKind.Object)
                 {
                     foreach (JsonProperty p in s.EnumerateObject())

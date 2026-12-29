@@ -52,7 +52,7 @@ namespace AgOpenGPS.Droid
                     page = doc.StartPage(new PdfDocument.PageInfo.Builder(PageW, PageH, pageNo).Create());
                     c = page.Canvas;
                     y = Margin + 18;
-                    c.DrawText(Tr.T("Job log") + "  –  AgOpenGPS", Margin, y, title);
+                    c.DrawText(Tr.T("Job log") + "  –  Centriranje", Margin, y, title);
                     y += 16;
                     c.DrawText(System.DateTime.Now.ToString("yyyy-MM-dd HH:mm", ci) + "   " + Tr.F("Page {0}", pageNo), Margin, y, text);
                     y += 24;
@@ -239,7 +239,7 @@ namespace AgOpenGPS.Droid
                     page = doc.StartPage(new PdfDocument.PageInfo.Builder(PageW, PageH, pageNo).Create());
                     c = page.Canvas;
                     y = Margin + 18;
-                    c.DrawText(Tr.F("Spray and fertiliser record {0}", year) + "  –  AgOpenGPS", Margin, y, title);
+                    c.DrawText(Tr.F("Spray and fertiliser record {0}", year) + "  –  Centriranje", Margin, y, title);
                     y += 16;
                     c.DrawText(System.DateTime.Now.ToString("yyyy-MM-dd HH:mm", ci) + "   " + Tr.F("Page {0}", pageNo), Margin, y, text);
                     y += 24;

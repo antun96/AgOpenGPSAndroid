@@ -1,4 +1,14 @@
-# AgOpenGPS za Android – Upute za korištenje
+# Centriranje – Upute za korištenje
+
+Centriranje je GPS navigacija za traktore na Android tabletu. Radi s AgOpenGPS modulima, mostovima i AgIO.
+
+### Prelazak sa stare aplikacije
+
+Do inačice 0.14 aplikacija se zvala *AgOpenGPS*. Centriranje se instalira kao nova aplikacija pored nje, pa podatke treba jednom prenijeti:
+
+1. U staroj aplikaciji: **☰ Izbornik → Evidencija → Podaci**, napravite sigurnosnu kopiju.
+2. U Centriranju: **☰ Izbornik → Evidencija → Podaci**, vratite tu kopiju.
+3. Provjerite parcele i linije, zatim deinstalirajte staru aplikaciju.
 
 ## Što vam treba
 

@@ -24,7 +24,7 @@ namespace AgOpenGPS.Droid
         {
             Dictionary<string, byte[]> files = AppState.CollectData();
             string text = Backup.WriteFull(AppState.Settings.ExportAll(), files, DateTime.UtcNow);
-            FileSaver.Save(a, "AgOpenGPS backup " + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".json",
+            FileSaver.Save(a, "Centriranje backup " + DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".json",
                 "application/json", new System.Text.UTF8Encoding(false).GetBytes(text), Tr.T("Backup saved"));
         }
 

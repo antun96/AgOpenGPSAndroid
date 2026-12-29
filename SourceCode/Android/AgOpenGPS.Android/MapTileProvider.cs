@@ -44,7 +44,7 @@ namespace AgOpenGPS.Droid
         private static HttpClient CreateClient()
         {
             var c = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-            c.DefaultRequestHeaders.UserAgent.ParseAdd("AgOpenGPS-Android/0.6");
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Centriranje/0.15");
             return c;
         }
 
