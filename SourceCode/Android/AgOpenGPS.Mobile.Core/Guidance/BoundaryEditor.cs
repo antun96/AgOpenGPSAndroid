@@ -191,14 +191,21 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         /// The finished boundary in WGS84, or null with the reason: fewer than 3 corners,
         /// crossing edges, or an area under 100 m².
         /// </summary>
-        public List<TrackPoint> Finish(out string error)
+        public List<TrackPoint> Finish(out string error) => Finish(out error, 100);
+
+        /// <summary>As <see cref="Finish(out string)"/>, with the smallest area allowed (an obstacle can be small).</summary>
+        public List<TrackPoint> Finish(out string error, double minSquareMeters)
         {
             lock (_lock)
             {
                 error = null;
                 if (_corners.Count < 3) { error = "Mark at least 3 corners"; return null; }
                 if (CrossesItself(_corners)) { error = "The boundary crosses itself: move a corner so the edges do not cross"; return null; }
-                if (Geometry.Area(_corners) < 100) { error = "The boundary is too small (under 100 m²)"; return null; }
+                if (Geometry.Area(_corners) < minSquareMeters)
+                {
+                    error = minSquareMeters >= 100 ? "The boundary is too small (under 100 m²)" : "The obstacle is too small";
+                    return null;
+                }
                 return _corners.Select(c =>
                 {
                     Plane.ToWgs84(c, out double lat, out double lon);

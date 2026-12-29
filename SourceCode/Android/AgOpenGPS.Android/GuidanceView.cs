@@ -20,6 +20,7 @@ namespace AgOpenGPS.Droid
         private readonly Paint _recording = Stroke(Palette.Recording, 4);
         private readonly Paint _boundary = Stroke(Palette.Boundary, 3);
         private readonly Paint _boundaryRec = Stroke(Palette.BoundaryRecording, 4);
+        private readonly Paint _holeFill = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(110, 69, 39, 160) };
         private readonly Paint _vehicle = Fill(Palette.Vehicle);
         private readonly Paint _vehicleEdge = Stroke(Palette.VehicleEdge, 2);
         private readonly Paint _pointA = Fill("#FF7043");
@@ -474,6 +475,21 @@ namespace AgOpenGPS.Droid
 
             DrawLine(s.Boundary, _boundary, closed: true);
             DrawLine(s.HeadlandLine, _headland, closed: true);
+            // Obstacles: shaded, edged like the boundary, with their own headland ring.
+            foreach (List<GeoPoint> hole in s.Holes)
+            {
+                if (hole.Count < 3) continue;
+                using (var path = new Path())
+                {
+                    ToScreen(hole[0], out float hx, out float hy);
+                    path.MoveTo(hx, hy);
+                    for (int i = 1; i < hole.Count; i++) { ToScreen(hole[i], out hx, out hy); path.LineTo(hx, hy); }
+                    path.Close();
+                    canvas.DrawPath(path, _holeFill);
+                }
+                DrawLine(hole, _boundary, closed: true);
+            }
+            foreach (List<GeoPoint> ring in s.HoleHeadlands) DrawLine(ring, _headland, closed: true);
             if (s.RecordingBoundary)
             {
                 DrawLine(s.BoundaryPath, _boundaryRec);

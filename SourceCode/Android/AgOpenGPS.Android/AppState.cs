@@ -230,6 +230,7 @@ namespace AgOpenGPS.Droid
             {
                 Field field = Fields.Create(f.Name);
                 if (f.Boundary.Count >= 3) Fields.SetBoundary(field.Id, f.Boundary);
+                if (f.Boundary.Count >= 3 && f.Holes.Count > 0) Fields.SetHoles(field.Id, f.Holes);
                 foreach (AbLine line in f.Lines)
                 {
                     line.FieldId = field.Id;
@@ -237,7 +238,7 @@ namespace AgOpenGPS.Droid
                     lineCount++;
                 }
                 first ??= field;
-                if (f.Boundary.Count >= 3) hectares += new Field { Boundary = f.Boundary }.AreaHectares;
+                if (f.Boundary.Count >= 3) hectares += new Field { Boundary = f.Boundary, Holes = f.Holes }.AreaHectares;
             }
             if (first != null)
             {

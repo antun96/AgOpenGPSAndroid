@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace AgOpenGPS.Mobile.Core.Guidance
@@ -37,6 +38,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         private readonly object _lock = new object();
         private readonly Dictionary<long, Tile> _tiles = new Dictionary<long, Tile>();
         private List<GeoPoint> _boundary; // on this map's plane
+        private List<List<GeoPoint>> _holes = new List<List<GeoPoint>>(); // obstacles, on this map's plane
         private long _covered, _overlap, _coveredInside;
 
         public CoverageMap(double originLatitude, double originLongitude)
@@ -57,8 +59,11 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             get { lock (_lock) return _boundary == null ? double.NaN : _coveredInside * CellSize * CellSize; }
         }
 
-        /// <summary>Sets the field boundary (latitude/longitude points) for the "inside" count, or clears it.</summary>
-        public void SetBoundary(IReadOnlyList<TrackPoint> boundary)
+        /// <summary>
+        /// Sets the field boundary (latitude/longitude points) and its obstacles for the "inside"
+        /// count (ground inside an obstacle does not count), or clears it.
+        /// </summary>
+        public void SetBoundary(IReadOnlyList<TrackPoint> boundary, IReadOnlyList<List<TrackPoint>> holes = null)
         {
             lock (_lock)
             {
@@ -70,6 +75,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 }
                 _boundary = new List<GeoPoint>(boundary.Count);
                 foreach (TrackPoint p in boundary) _boundary.Add(Plane.ToLocal(p.Latitude, p.Longitude));
+                _holes = new List<List<GeoPoint>>();
+                if (holes != null)
+                    foreach (List<TrackPoint> h in holes)
+                        if (h != null && h.Count >= 3) _holes.Add(h.Select(p => Plane.ToLocal(p.Latitude, p.Longitude)).ToList());
 
                 _coveredInside = 0;
                 foreach (KeyValuePair<long, Tile> kv in _tiles)
@@ -138,7 +147,12 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         }
 
         private bool InsideBoundary(int x, int y)
-            => Geometry.Contains(_boundary, new GeoPoint((y + 0.5) * CellSize, (x + 0.5) * CellSize));
+        {
+            var p = new GeoPoint((y + 0.5) * CellSize, (x + 0.5) * CellSize);
+            if (!Geometry.Contains(_boundary, p)) return false;
+            foreach (List<GeoPoint> h in _holes) if (Geometry.Contains(h, p)) return false;
+            return true;
+        }
 
         /// <summary>Tiles overlapping the given area of this map's plane.</summary>
         public List<CoverageTileInfo> TilesIn(double minN, double maxN, double minE, double maxE)

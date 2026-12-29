@@ -34,6 +34,12 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
         /// <summary>Closed outer boundary (the last point connects back to the first). Empty until recorded.</summary>
         public List<TrackPoint> Boundary { get; set; } = new List<TrackPoint>();
+        /// <summary>
+        /// Inner boundaries: obstacles inside the field (pond, trees, a pole), each a closed outline.
+        /// They are not part of the field's area, and their edges count like the field edge.
+        /// </summary>
+        public List<List<TrackPoint>> Holes { get; set; } = new List<List<TrackPoint>>();
+
         /// <summary>Crop this season, e.g. "Winter wheat"; empty if not given.</summary>
         public string Crop { get; set; } = "";
         /// <summary>Variety (cultivar) of the crop.</summary>
@@ -45,6 +51,19 @@ namespace AgOpenGPS.Mobile.Core.Guidance
 
         /// <summary>A plane at the first boundary point, or null without a boundary.</summary>
         public LocalPlane CreatePlane() => HasBoundary ? new LocalPlane(Boundary[0].Latitude, Boundary[0].Longitude) : null;
+
+        /// <summary>The obstacles with at least 3 points, on <paramref name="plane"/>.</summary>
+        public List<List<GeoPoint>> HolesLocal(LocalPlane plane)
+        {
+            var list = new List<List<GeoPoint>>();
+            if (Holes == null) return list;
+            foreach (List<TrackPoint> h in Holes)
+                if (h != null && h.Count >= 3) list.Add(h.Select(p => plane.ToLocal(p.Latitude, p.Longitude)).ToList());
+            return list;
+        }
+
+        /// <summary>The field's shape: the outer boundary minus the obstacles. Null without a boundary.</summary>
+        public FieldShape Shape(LocalPlane plane) => HasBoundary ? new FieldShape(BoundaryLocal(plane), HolesLocal(plane)) : null;
 
         public List<GeoPoint> BoundaryLocal(LocalPlane plane)
         {
@@ -96,7 +115,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             get
             {
                 LocalPlane plane = CreatePlane();
-                return plane == null ? 0 : Geometry.Area(BoundaryLocal(plane)) / 10000.0;
+                return plane == null ? 0 : Shape(plane).Area / 10000.0;
             }
         }
     }
@@ -191,6 +210,18 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 Field f = _data.Fields.FirstOrDefault(x => x.Id == id);
                 if (f == null) return;
                 f.Boundary = boundary ?? new List<TrackPoint>();
+                Save();
+            }
+        }
+
+        /// <summary>Replaces the obstacles of a field.</summary>
+        public void SetHoles(string id, List<List<TrackPoint>> holes)
+        {
+            lock (_lock)
+            {
+                Field f = _data.Fields.FirstOrDefault(x => x.Id == id);
+                if (f == null) return;
+                f.Holes = holes ?? new List<List<TrackPoint>>();
                 Save();
             }
         }

@@ -228,6 +228,7 @@ namespace AgOpenGPS.Droid
             FieldPreviewView preview = Preview(box, 220);
             List<Job> jobs = AppState.Jobs.Jobs.Where(j => j.FieldId == f.Id).ToList();
             Job last = jobs.FirstOrDefault();
+            preview.Holes = f.Holes;
             preview.Show(f.Boundary, AppState.Lines.LinesFor(f.Id), last == null ? null : AppState.Jobs.Track(last.Id), last?.ImplementWidth ?? 0);
             if (last != null) box.AddView(Ui.Hint(this, Tr.F("Green: the last job, {0}", last.StartUtc.ToLocalTime().ToString("yyyy-MM-dd", Inv))));
 
@@ -329,7 +330,9 @@ namespace AgOpenGPS.Droid
             List<TrackPiece> track = AppState.Jobs.Track(j.Id);
             var box = new LinearLayout(this) { Orientation = Orientation.Vertical };
             box.SetPadding(Dp(8), 0, Dp(8), Dp(8));
-            Preview(box, 260).Show(f?.Boundary, null, track, j.ImplementWidth);
+            FieldPreviewView jobPreview = Preview(box, 260);
+            jobPreview.Holes = f?.Holes;
+            jobPreview.Show(f?.Boundary, null, track, j.ImplementWidth);
             box.AddView(Ui.Hint(this, TrackExport.Summary(j, Tr.T)));
             if (track.Count > 0)
                 box.AddView(Ui.Hint(this, string.Join("\n", track.Select((p, i) => Tr.F("Part {0}: {1} - {2}", i + 1,

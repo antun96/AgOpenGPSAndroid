@@ -127,5 +127,36 @@ namespace AgOpenGPS.Mobile.Core.Tests
             Assert.That(FieldExport.FileName("Polje: sjever/1"), Is.EqualTo("Polje_ sjever_1.geojson"));
             Assert.That(FieldExport.FileName(""), Is.EqualTo("fields.geojson"));
         }
+
+        [Test]
+        public void GeoJson_PolygonHolesBecomeObstacles_AndExportKeepsThem()
+        {
+            string json = @"{""type"":""Polygon"",""coordinates"":[
+                [[16.0,45.0],[16.01,45.0],[16.01,45.01],[16.0,45.01],[16.0,45.0]],
+                [[16.004,45.004],[16.006,45.004],[16.006,45.006],[16.004,45.006],[16.004,45.004]]]}";
+            var f = FieldImport.Parse(json, "Pond field")[0];
+            Assert.That(f.Boundary, Has.Count.EqualTo(4));
+            Assert.That(f.Holes, Has.Count.EqualTo(1));
+            Assert.That(f.Holes[0], Has.Count.EqualTo(4));
+
+            var field = new Field { Name = "Pond field", Boundary = f.Boundary, Holes = f.Holes };
+            string back = FieldExport.ToGeoJson(new[] { field }, id => new AbLine[0]);
+            var again = FieldImport.Parse(back, "x")[0];
+            Assert.That(again.Holes, Has.Count.EqualTo(1));
+            Assert.That(field.AreaHectares, Is.LessThan(new Field { Boundary = f.Boundary }.AreaHectares));
+        }
+
+        [Test]
+        public void Kml_InnerBoundaryBecomesAnObstacle()
+        {
+            string kml = @"<kml><Placemark><name>North</name><Polygon>
+                <outerBoundaryIs><LinearRing><coordinates>16.0,45.0 16.01,45.0 16.01,45.01 16.0,45.01 16.0,45.0</coordinates></LinearRing></outerBoundaryIs>
+                <innerBoundaryIs><LinearRing><coordinates>16.004,45.004,0 16.006,45.004,0 16.006,45.006,0 16.004,45.004,0</coordinates></LinearRing></innerBoundaryIs>
+                </Polygon></Placemark></kml>";
+            var f = FieldImport.Parse(kml, "x")[0];
+            Assert.That(f.Name, Is.EqualTo("North"));
+            Assert.That(f.Holes, Has.Count.EqualTo(1));
+            Assert.That(f.Holes[0], Has.Count.EqualTo(3));
+        }
     }
 }

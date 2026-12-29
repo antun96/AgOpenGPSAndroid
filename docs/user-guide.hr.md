@@ -84,6 +84,16 @@ Kad se međa parcele razlikuje od stvarne (katastarska čestica, uvezena datotek
 - **Držite** kut mirno da ga obrišete.
 - **Poništi zadnju promjenu**, zatim **Spremi među**, ili **Odustani** da ostane stara.
 - Ako se stranice križaju, među nije moguće spremiti: pomaknite kut dok se ne prestanu križati.
+### Prepreke
+
+Bare, skupine stabala, stupovi: označite ih kao prepreke (unutarnje međe). Ne računaju se u površinu parcele ni u preostali rad, upozorenje na rub računa njihov rub kao rub parcele, a uvrtine idu i oko njih.
+
+1. Na kartici **Parcela** pritisnite **Prepreke...**.
+2. **+ Nacrtaj na karti**: dodirnite kutove prepreke, zatim **Spremi prepreku**. Ili **+ Obiđi vožnjom**: obiđite je (ili označite kutove) i pritisnite **Završi među**.
+3. Dodirnite prepreku na popisu da je uredite na karti; gumb **⋮** je briše.
+
+- Prepreka mora biti unutar međe parcele.
+- Uvezene GeoJSON i KML parcele donose svoje rupe (unutarnje međe) kao prepreke; izvoz ih čuva.
 
 ## Linije navođenja
 

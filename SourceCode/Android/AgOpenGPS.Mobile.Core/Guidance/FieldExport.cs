@@ -65,6 +65,16 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 foreach (TrackPoint p in f.Boundary) Position(w, p.Latitude, p.Longitude);
                 Position(w, f.Boundary[0].Latitude, f.Boundary[0].Longitude); // GeoJSON rings are closed
                 w.WriteEndArray();
+                // Obstacles: the polygon's holes.
+                if (f.Holes != null)
+                    foreach (List<TrackPoint> h in f.Holes)
+                    {
+                        if (h == null || h.Count < 3) continue;
+                        w.WriteStartArray();
+                        foreach (TrackPoint p in h) Position(w, p.Latitude, p.Longitude);
+                        Position(w, h[0].Latitude, h[0].Longitude);
+                        w.WriteEndArray();
+                    }
                 w.WriteEndArray();
                 w.WriteEndObject();
             }

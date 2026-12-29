@@ -45,6 +45,10 @@ namespace AgOpenGPS.Droid
         private Button _editBoundary, _editSave, _editUndo;
         private BoundaryEditor _editor;
         private string _editFieldId;
+        // What the editor or a driven recording is for: the field boundary, a new obstacle, or obstacle n.
+        private const int TargetBoundary = -1, TargetNewHole = -2;
+        private int _editTarget = TargetBoundary, _recordTarget = TargetBoundary;
+        private Button _obstacles;
         // Right panel in three tabs: driving (default), field set-up, line set-up.
         private enum PanelTab { Drive, Field, Lines }
         private static PanelTab _panelTab = PanelTab.Drive;
@@ -426,6 +430,7 @@ namespace AgOpenGPS.Droid
         /// <summary>First: drive the whole edge, or mark only the corners.</summary>
         private void ChooseBoundaryMode()
         {
+            _recordTarget = TargetBoundary;
             new Sheet(this, Tr.T("How to record the boundary?"))
                 .Option(Tr.T("Drive along the edge"), Tr.T("Drive round the field with the implement up; the path becomes the boundary."),
                     () => ChooseBoundarySide(BoundaryMode.Drive), icon: "🚜")
@@ -466,6 +471,88 @@ namespace AgOpenGPS.Droid
             StartEditor(new BoundaryEditor(new LocalPlane(lat, lon), drawing: true), field, lat, lon, 400);
         }
 
+        // ---------------------------------------------------------------- obstacles (inner boundaries)
+
+        /// <summary>The open field's obstacles: edit or delete each, add one by drawing or driving round it.</summary>
+        private void ShowObstacles()
+        {
+            Field field = AppState.Fields.Active;
+            if (field == null || !field.HasBoundary)
+            {
+                Toast_(Tr.T("Record the field boundary first"));
+                return;
+            }
+            LocalPlane plane = field.CreatePlane();
+            List<List<GeoPoint>> holes = field.HolesLocal(plane);
+            var sheet = new Sheet(this, Tr.F("Obstacles in {0}", field.Name),
+                Tr.T("Ponds, trees, poles: they are left out of the area and get their own headland")).Wide();
+            if (holes.Count == 0) sheet.Empty(Tr.T("No obstacles yet."));
+            for (int i = 0; i < holes.Count; i++)
+            {
+                int index = i;
+                var icon = new ShapeIcon(this, holes[i], "#4527A0", "", plane);
+                var menu = new List<(string, Action, bool)>
+                {
+                    (Tr.T("Edit on the map"), () => StartEditHole(index), false),
+                    (Tr.T("Delete"), () => Confirm(Tr.F("Delete obstacle {0}?", index + 1), null, Tr.T("Delete"), () =>
+                    {
+                        List<List<TrackPoint>> list = (field.Holes ?? new List<List<TrackPoint>>()).ToList();
+                        if (index < list.Count) list.RemoveAt(index);
+                        AppState.Fields.SetHoles(field.Id, list);
+                        AppState.RefreshField();
+                    }), true),
+                };
+                sheet.Row(Tr.F("Obstacle {0}", i + 1), string.Format(Inv, "{0:0} m²", Geometry.Area(holes[i])), () => StartEditHole(index), icon, null, null, false, menu);
+            }
+            sheet.Button(Tr.T("+ Draw on the map"), StartDrawingHole, Sheet.Kind.Primary, left: true)
+                .Button(Tr.T("+ Drive round it"), () =>
+                {
+                    _recordTarget = TargetNewHole;
+                    new Sheet(this, Tr.T("How to record the obstacle?"))
+                        .Option(Tr.T("Drive along the edge"), Tr.T("Drive round the obstacle; the path becomes its edge."),
+                            () => ChooseBoundarySide(BoundaryMode.Drive), icon: "🚜")
+                        .Option(Tr.T("Corners (straight sides)"), Tr.T("Drive to each corner and press Corner; straight lines join them."),
+                            () => ChooseBoundarySide(BoundaryMode.Corners), icon: "📐")
+                        .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
+                        .Show();
+                }, left: true)
+                .Button(Tr.T("Done"), null, Sheet.Kind.Quiet)
+                .Show();
+        }
+
+        private void StartDrawingHole()
+        {
+            Field field = AppState.Fields.Active;
+            if (field == null || !field.HasBoundary || !field.TryGetCentre(out double lat, out double lon)) return;
+            double size = Math.Max(60, Math.Sqrt(Math.Max(1, field.AreaHectares * 10000)) * 1.4);
+            StartEditor(new BoundaryEditor(new LocalPlane(lat, lon), drawing: true), field, lat, lon, size, TargetNewHole);
+            Toast_(Tr.T("Tap the corners of the obstacle on the map"), true);
+        }
+
+        private void StartEditHole(int index)
+        {
+            Field field = AppState.Fields.Active;
+            if (field?.Holes == null || index >= field.Holes.Count || field.Holes[index].Count < 3) return;
+            BoundaryEditor ed = BoundaryEditor.ForBoundary(field.Holes[index]);
+            ed.Plane.ToWgs84(ed.Corners[0], out double lat, out double lon);
+            double size = Math.Max(40, Math.Sqrt(Math.Max(1, ed.AreaSquareMeters)) * 3);
+            StartEditor(ed, field, lat, lon, size, index);
+        }
+
+        /// <summary>Adds an obstacle to a field, or replaces obstacle <paramref name="index"/>; null, or why not.</summary>
+        private string SaveHole(Field field, List<TrackPoint> hole, int index)
+        {
+            LocalPlane plane = field.CreatePlane();
+            string problem = FieldShape.CheckHole(field.BoundaryLocal(plane), hole.Select(p => plane.ToLocal(p.Latitude, p.Longitude)).ToList());
+            if (problem != null) return problem;
+            List<List<TrackPoint>> list = (field.Holes ?? new List<List<TrackPoint>>()).ToList();
+            if (index >= 0 && index < list.Count) list[index] = hole;
+            else list.Add(hole);
+            AppState.Fields.SetHoles(field.Id, list);
+            AppState.RefreshField();
+            return null;
+        }
+
         private void StartEditBoundary()
         {
             Field field = AppState.Fields.Active;
@@ -477,11 +564,12 @@ namespace AgOpenGPS.Droid
             StartEditor(ed, field, lat, lon, size);
         }
 
-        private void StartEditor(BoundaryEditor ed, Field field, double lat, double lon, double meters)
+        private void StartEditor(BoundaryEditor ed, Field field, double lat, double lon, double meters, int target = TargetBoundary)
         {
             if (AppState.Guidance.IsRecordingBoundary) AppState.Guidance.CancelBoundary();
             _editor = ed;
             _editFieldId = field.Id;
+            _editTarget = target;
             _view.Editor = ed;
             _view.LookAt(lat, lon, meters);
             ShowPanel(PanelTab.Field);
@@ -492,19 +580,33 @@ namespace AgOpenGPS.Droid
         {
             BoundaryEditor ed = _editor;
             if (ed == null) return;
-            List<TrackPoint> boundary = ed.Finish(out string error);
+            bool hole = _editTarget != TargetBoundary;
+            List<TrackPoint> boundary = ed.Finish(out string error, hole ? 4 : 100);
             if (boundary == null)
             {
                 Toast_(Tr.T(error), true);
                 return;
             }
             Field field = AppState.Fields.Fields.FirstOrDefault(f => f.Id == _editFieldId);
-            StopEditor();
             if (field == null)
             {
+                StopEditor();
                 Toast_(Tr.T("The field was deleted while editing"), true);
                 return;
             }
+            if (hole)
+            {
+                string problem = SaveHole(field, boundary, _editTarget);
+                if (problem != null)
+                {
+                    Toast_(Tr.T(problem), true); // keep editing: move the corners inside the field
+                    return;
+                }
+                StopEditor();
+                Toast_(string.Format(Inv, Tr.T("Obstacle saved: {0:0} m². The field is now {1:0.00} ha."), ed.AreaSquareMeters, field.AreaHectares), true);
+                return;
+            }
+            StopEditor();
             AppState.Fields.SetBoundary(field.Id, boundary);
             AppState.RefreshField();
             Toast_(string.Format(Inv, Tr.T("Boundary of {0} saved: {1:0.00} ha"), field.Name, ed.AreaSquareMeters / 10000), true);
@@ -521,6 +623,7 @@ namespace AgOpenGPS.Droid
         {
             _editor = null;
             _editFieldId = null;
+            _editTarget = TargetBoundary;
             _view.Editor = null;
             RenderEditor();
         }
@@ -532,10 +635,13 @@ namespace AgOpenGPS.Droid
             bool on = ed != null;
             _editRow.Visibility = on ? ViewStates.Visible : ViewStates.Gone;
             if (!on) return;
-            _editSave.Text = ed.Drawing ? Tr.T("Finish boundary") : Tr.T("Save boundary");
+            bool hole = _editTarget != TargetBoundary;
+            _editSave.Text = hole ? Tr.T("Save obstacle") : ed.Drawing ? Tr.T("Finish boundary") : Tr.T("Save boundary");
             _editUndo.Enabled = ed.CanUndo;
             double ha = ed.AreaSquareMeters / 10000;
-            string text = ed.Drawing
+            string text = hole
+                ? string.Format(Inv, Tr.T("Obstacle: {0} corners, {1:0} m². Tap the corners; drag one to move it, hold to delete."), ed.Count, ed.AreaSquareMeters)
+                : ed.Drawing
                 ? (ed.Count == 0 ? Tr.T("Tap the first corner of the field on the map.")
                     : string.Format(Inv, Tr.T("Drawing the boundary: {0} corners, {1:0.00} ha. Tap the next corner, or Finish."), ed.Count, ha))
                 : string.Format(Inv, Tr.T("Editing: {0:0.00} ha. Drag a corner, tap + to add one, hold a corner to delete it."), ha);
@@ -555,6 +661,7 @@ namespace AgOpenGPS.Droid
                 }
                 Toast_(mode == BoundaryMode.Corners
                     ? Tr.T("Drive to the first corner and press Corner. After the last corner press Finish.")
+                    : _recordTarget == TargetNewHole ? Tr.T("Drive round the obstacle, then press Finish near where you started")
                     : Tr.T("Drive round the field with the implement up, then press Finish near where you started"), true);
             }
             new Sheet(this, Tr.T("What follows the field edge?"), Tr.T("The implement offsets from its settings are included."))
@@ -580,12 +687,21 @@ namespace AgOpenGPS.Droid
             List<TrackPoint> boundary = AppState.Guidance.FinishBoundary(AppState.Settings.WorkingWidthMeters / 2, out double area, out string error);
             if (boundary == null)
             {
-                Toast_(error, true);
+                Toast_(Tr.T(error), true);
                 return;
             }
             if (field == null)
             {
                 Toast_(Tr.T("The field was closed while recording"), true);
+                return;
+            }
+            if (_recordTarget == TargetNewHole)
+            {
+                _recordTarget = TargetBoundary;
+                string problem = SaveHole(field, boundary, TargetNewHole);
+                if (problem != null) Toast_(Tr.T(problem), true);
+                else Toast_(string.Format(Inv, Tr.T("Obstacle saved: {0:0} m². The field is now {1:0.00} ha."), area,
+                    AppState.Fields.Active?.AreaHectares ?? 0), true);
                 return;
             }
             AppState.Fields.SetBoundary(field.Id, boundary);
@@ -841,6 +957,9 @@ namespace AgOpenGPS.Droid
             _cornerRow.Visibility = corners;
             bool editing = _editor != null;
             _editBoundary.Visibility = !editing && !g.RecordingBoundary && field != null && field.HasBoundary ? ViewStates.Visible : ViewStates.Gone;
+            _obstacles.Visibility = _editBoundary.Visibility;
+            if (field != null && field.Holes != null && field.Holes.Count > 0) _obstacles.Text = Tr.F("Obstacles ({0})...", field.Holes.Count);
+            else _obstacles.Text = Tr.T("Obstacles...");
             if (editing)
             {
                 _boundary.Visibility = _cancelBoundary.Visibility = _cornerRow.Visibility = ViewStates.Gone;
@@ -1198,6 +1317,8 @@ namespace AgOpenGPS.Droid
             panel.AddView(_cancelBoundary);
             _editBoundary = Ui.Button(this, Tr.T("Edit boundary on the map"), StartEditBoundary, 48);
             panel.AddView(_editBoundary);
+            _obstacles = Ui.Button(this, Tr.T("Obstacles..."), ShowObstacles, 48);
+            panel.AddView(_obstacles);
             // While a boundary is drawn or edited on the map.
             _editRow = new LinearLayout(this) { Orientation = Orientation.Vertical };
             _editSave = Ui.Button(this, Tr.T("Save boundary"), SaveEditor, 56);

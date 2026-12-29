@@ -126,6 +126,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public GeoPoint? LineA, LineB;
         /// <summary>Inner headland line (draw plane); empty without headland or boundary.</summary>
         public List<GeoPoint> HeadlandLine = new List<GeoPoint>();
+        /// <summary>Obstacles (inner boundaries) of the open field, on the draw plane.</summary>
+        public List<List<GeoPoint>> Holes = new List<List<GeoPoint>>();
+        /// <summary>The headland lines around the obstacles, on the draw plane.</summary>
+        public List<List<GeoPoint>> HoleHeadlands = new List<List<GeoPoint>>();
         /// <summary>Headland width in use, metres (0 = off).</summary>
         public double HeadlandWidth;
         /// <summary>The implement is in the headland strip; null without boundary or headland.</summary>
@@ -171,6 +175,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         private Field _field;
         private LocalPlane _fieldPlane;
         private List<GeoPoint> _fieldPoly;
+        private FieldShape _shape; // outer boundary minus obstacles, on _fieldPlane
 
         private CoverageMap _coverage;
         private bool _working;
@@ -344,9 +349,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             if (_headlandWidth <= 0 || _fieldPoly == null || _fieldPoly.Count < 3 || tool == null || !tool.HasPosition) return;
 
             GeoPoint p = _fieldPlane.ToLocal(tool.Latitude, tool.Longitude);
-            bool inside = Geometry.Contains(_fieldPoly, p);
-            double toEdge = Geometry.DistanceToEdge(_fieldPoly, p);
-            double toHeadland = inside ? toEdge - _headlandWidth : -(toEdge + _headlandWidth);
+            double toHeadland = _shape.ToHeadland(p, _headlandWidth);
             _toolToHeadland = toHeadland;
             _toolInHeadland = toHeadland < 0;
 
@@ -375,7 +378,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             lock (_lock)
             {
                 _coverage = map;
-                _coverage?.SetBoundary(_field?.Boundary);
+                _coverage?.SetBoundary(_field?.Boundary, _field?.Holes);
                 _prevCentre = _prevLeft = _prevRight = null;
             }
         }
@@ -386,7 +389,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             if (_coverage == null)
             {
                 _coverage = new CoverageMap(fix.Latitude, fix.Longitude);
-                _coverage.SetBoundary(_field?.Boundary);
+                _coverage.SetBoundary(_field?.Boundary, _field?.Holes);
             }
 
             GeoPoint c = _coverage.Plane.ToLocal(fix.Latitude, fix.Longitude);
@@ -441,7 +444,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 _field = field;
                 _fieldPlane = field?.CreatePlane();
                 _fieldPoly = _fieldPlane == null ? null : field.BoundaryLocal(_fieldPlane);
-                _coverage?.SetBoundary(field?.Boundary);
+                _shape = _fieldPlane == null ? null : field.Shape(_fieldPlane);
+                _coverage?.SetBoundary(field?.Boundary, field?.Holes);
             }
         }
 
@@ -736,7 +740,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 }
                 if (_fieldPoly != null && _fieldPoly.Count >= 3)
                 {
-                    s.FieldSquareMeters = Geometry.Area(_fieldPoly);
+                    s.FieldSquareMeters = _shape.Area;
                     if (_coverage == null) s.WorkedInsideSquareMeters = 0;
                 }
 
@@ -769,8 +773,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                     if (_fieldPoly != null && _fieldPoly.Count >= 3)
                     {
                         GeoPoint fv = _fieldPlane.ToLocal(_fix.Latitude, _fix.Longitude);
-                        s.InsideField = Geometry.Contains(_fieldPoly, fv);
-                        s.DistanceToBoundary = Geometry.DistanceToEdge(_fieldPoly, fv);
+                        s.InsideField = _shape.Contains(fv);
+                        s.DistanceToBoundary = _shape.DistanceToEdge(fv);
                     }
                 }
                 else if (_line != null)
@@ -780,14 +784,16 @@ namespace AgOpenGPS.Mobile.Core.Guidance
 
                 if (_fieldPoly != null && _fieldPoly.Count >= 3)
                     s.Boundary = Geometry.Reproject(_fieldPoly, _fieldPlane, draw);
-                if (_fieldPoly != null && _fieldPoly.Count >= 3 && _headlandWidth > 0)
+                if (_shape != null)
                 {
-                    // Inward is left of a counter-clockwise outline, right of a clockwise one.
-                    double signed = 0;
-                    for (int i = 0, j = _fieldPoly.Count - 1; i < _fieldPoly.Count; j = i++)
-                        signed += _fieldPoly[j].Easting * _fieldPoly[i].Northing - _fieldPoly[i].Easting * _fieldPoly[j].Northing;
-                    List<GeoPoint> inner = Geometry.OffsetClosed(_fieldPoly, signed > 0 ? -_headlandWidth : _headlandWidth);
-                    s.HeadlandLine = Geometry.Reproject(inner, _fieldPlane, draw);
+                    foreach (List<GeoPoint> h in _shape.Holes) s.Holes.Add(Geometry.Reproject(h, _fieldPlane, draw));
+                    if (_headlandWidth > 0)
+                    {
+                        // The field edge moved inwards, each obstacle's edge moved outwards.
+                        List<List<GeoPoint>> lines = _shape.HeadlandLines(_headlandWidth);
+                        s.HeadlandLine = Geometry.Reproject(lines[0], _fieldPlane, draw);
+                        for (int i = 1; i < lines.Count; i++) s.HoleHeadlands.Add(Geometry.Reproject(lines[i], _fieldPlane, draw));
+                    }
                 }
                 s.HeadlandWidth = _headlandWidth;
                 s.InHeadland = _toolInHeadland;

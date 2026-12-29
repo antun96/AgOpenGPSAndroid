@@ -84,6 +84,16 @@ When a field's boundary differs from reality (a cadastre parcel, an imported fil
 - **Hold** a corner still to delete it.
 - **Undo last change**, then **Save boundary**, or **Cancel** to keep the old one.
 - If the edges cross, the boundary can't be saved: move a corner until they don't.
+### Obstacles
+
+Ponds, groups of trees, poles: mark them as obstacles (inner boundaries). They are left out of the field's area and the work left to do, the edge warning counts their edge like the field edge, and the headland runs round them too.
+
+1. On the **Field** tab press **Obstacles...**.
+2. **+ Draw on the map**: tap the obstacle's corners, then **Save obstacle**. Or **+ Drive round it**: drive round it (or mark its corners) and press **Finish boundary**.
+3. Tap an obstacle in the list to edit it on the map; its **⋮** button deletes it.
+
+- An obstacle must lie inside the field boundary.
+- Imported GeoJSON and KML fields bring their holes (inner boundaries) as obstacles; exports keep them.
 
 ## Guidance lines
 

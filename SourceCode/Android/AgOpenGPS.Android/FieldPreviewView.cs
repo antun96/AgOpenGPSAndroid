@@ -24,6 +24,10 @@ namespace AgOpenGPS.Droid
         private List<List<TrackPoint>> _lines = new List<List<TrackPoint>>();
         private List<List<TrackPoint>> _tracks = new List<List<TrackPoint>>();
         private double _stripWidth;
+        private readonly Paint _holeFill = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(150, 69, 39, 160) };
+
+        /// <summary>The field's obstacles, drawn shaded inside the boundary (set before <see cref="Show"/>).</summary>
+        public List<List<TrackPoint>> Holes { get; set; } = new List<List<TrackPoint>>();
         private readonly Paint _shadow = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(200, 0, 0, 0) };
         private int _tries;
 
@@ -105,6 +109,15 @@ namespace AgOpenGPS.Droid
                     else canvas.DrawPath(p, _fill);
                     canvas.DrawPath(p, _edge);
                 }
+            foreach (List<TrackPoint> hole in Holes ?? new List<List<TrackPoint>>())
+            {
+                if (hole == null || hole.Count < 3) continue;
+                using (Path p = ToPath(Local(hole), true))
+                {
+                    canvas.DrawPath(p, _holeFill);
+                    canvas.DrawPath(p, _edge);
+                }
+            }
             _strip.StrokeWidth = (float)System.Math.Max(2, _stripWidth * scale);
             foreach (List<GeoPoint> t in tracks) using (Path p = ToPath(t, false)) canvas.DrawPath(p, _strip);
             foreach (List<GeoPoint> l in lines) using (Path p = ToPath(l, false)) canvas.DrawPath(p, _line);

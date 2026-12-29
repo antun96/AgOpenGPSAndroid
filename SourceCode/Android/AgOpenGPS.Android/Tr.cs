@@ -659,6 +659,27 @@ namespace AgOpenGPS.Droid
             ["{0} fields"] = "parcela: {0}",
             ["{0} h:mm · {1} km/h"] = "{0} h:mm · {1} km/h",
             ["{0} jobs"] = "poslova: {0}",
+            // Obstacles (inner boundaries)
+            ["+ Draw on the map"] = "+ Nacrtaj na karti",
+            ["+ Drive round it"] = "+ Obiđi vožnjom",
+            ["Delete obstacle {0}?"] = "Obrisati prepreku {0}?",
+            ["Drive round the obstacle, then press Finish near where you started"] = "Obiđite prepreku, zatim pritisnite Završi blizu mjesta gdje ste počeli",
+            ["Drive round the obstacle; the path becomes its edge."] = "Obiđite prepreku; put postaje njezin rub.",
+            ["Edit on the map"] = "Uredi na karti",
+            ["How to record the obstacle?"] = "Kako snimiti prepreku?",
+            ["No obstacles yet."] = "Još nema prepreka.",
+            ["Obstacle saved: {0:0} m². The field is now {1:0.00} ha."] = "Prepreka spremljena: {0:0} m². Parcela sada ima {1:0.00} ha.",
+            ["Obstacle {0}"] = "Prepreka {0}",
+            ["Obstacle: {0} corners, {1:0} m². Tap the corners; drag one to move it, hold to delete."] = "Prepreka: kutova {0}, {1:0} m². Dodirnite kutove; povucite kut da ga pomaknete, držite da ga obrišete.",
+            ["Obstacles ({0})..."] = "Prepreke ({0})...",
+            ["Obstacles in {0}"] = "Prepreke na parceli {0}",
+            ["Obstacles..."] = "Prepreke...",
+            ["Ponds, trees, poles: they are left out of the area and get their own headland"] = "Bare, stabla, stupovi: ne računaju se u površinu i imaju vlastite uvrtine",
+            ["Record the field boundary first"] = "Najprije snimite među parcele",
+            ["Save obstacle"] = "Spremi prepreku",
+            ["Tap the corners of the obstacle on the map"] = "Dodirnite kutove prepreke na karti",
+            ["The obstacle is too small"] = "Prepreka je premala",
+            ["The obstacle must be inside the field boundary"] = "Prepreka mora biti unutar međe parcele",
 };
     }
 }
