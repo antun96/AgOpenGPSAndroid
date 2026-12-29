@@ -40,6 +40,14 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         /// </summary>
         public List<List<TrackPoint>> Holes { get; set; } = new List<List<TrackPoint>>();
 
+        /// <summary>
+        /// A headland line set by hand (width per side, or edited on the map); empty = the headland
+        /// width all round from the settings.
+        /// </summary>
+        public List<TrackPoint> Headland { get; set; } = new List<TrackPoint>();
+
+        public bool HasCustomHeadland => Headland != null && Headland.Count >= 3;
+
         /// <summary>Crop this season, e.g. "Winter wheat"; empty if not given.</summary>
         public string Crop { get; set; } = "";
         /// <summary>Variety (cultivar) of the crop.</summary>
@@ -63,7 +71,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         }
 
         /// <summary>The field's shape: the outer boundary minus the obstacles. Null without a boundary.</summary>
-        public FieldShape Shape(LocalPlane plane) => HasBoundary ? new FieldShape(BoundaryLocal(plane), HolesLocal(plane)) : null;
+        public FieldShape Shape(LocalPlane plane) => !HasBoundary ? null : new FieldShape(BoundaryLocal(plane), HolesLocal(plane))
+        {
+            CustomHeadland = HasCustomHeadland ? Headland.Select(p => plane.ToLocal(p.Latitude, p.Longitude)).ToList() : null,
+        };
 
         public List<GeoPoint> BoundaryLocal(LocalPlane plane)
         {
@@ -210,6 +221,18 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 Field f = _data.Fields.FirstOrDefault(x => x.Id == id);
                 if (f == null) return;
                 f.Boundary = boundary ?? new List<TrackPoint>();
+                Save();
+            }
+        }
+
+        /// <summary>Sets the field's own headland line, or (null/empty) goes back to the width all round.</summary>
+        public void SetHeadland(string id, List<TrackPoint> headland)
+        {
+            lock (_lock)
+            {
+                Field f = _data.Fields.FirstOrDefault(x => x.Id == id);
+                if (f == null) return;
+                f.Headland = headland ?? new List<TrackPoint>();
                 Save();
             }
         }

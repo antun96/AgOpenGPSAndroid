@@ -46,9 +46,9 @@ namespace AgOpenGPS.Droid
         private BoundaryEditor _editor;
         private string _editFieldId;
         // What the editor or a driven recording is for: the field boundary, a new obstacle, or obstacle n.
-        private const int TargetBoundary = -1, TargetNewHole = -2;
+        private const int TargetBoundary = -1, TargetNewHole = -2, TargetHeadland = -3;
         private int _editTarget = TargetBoundary, _recordTarget = TargetBoundary;
-        private Button _obstacles;
+        private Button _obstacles, _headlandButton;
         // Right panel in three tabs: driving (default), field set-up, line set-up.
         private enum PanelTab { Drive, Field, Lines }
         private static PanelTab _panelTab = PanelTab.Drive;
@@ -471,6 +471,124 @@ namespace AgOpenGPS.Droid
             StartEditor(new BoundaryEditor(new LocalPlane(lat, lon), drawing: true), field, lat, lon, 400);
         }
 
+        // ---------------------------------------------------------------- headland set by hand
+
+        /// <summary>The open field's headland: the same width all round, a width per side, or the line edited on the map.</summary>
+        private void ShowHeadland()
+        {
+            Field field = AppState.Fields.Active;
+            if (field == null || !field.HasBoundary)
+            {
+                Toast_(Tr.T("Record the field boundary first"));
+                return;
+            }
+            double width = AppState.Settings.HeadlandWidthMeters;
+            string now = field.HasCustomHeadland ? Tr.T("Now: a headland line set for this field.")
+                : width > 0 ? string.Format(Inv, Tr.T("Now: {0:0.0} m all round (Settings, or the implement)."), width)
+                : Tr.T("Now: no headland (the width in Settings is 0).");
+            var sheet = new Sheet(this, Tr.F("Headland of {0}", field.Name), now)
+                .Option(Tr.T("Width per side"), Tr.T("A different width on each side, e.g. wide where you turn, narrow along the long sides."),
+                    () => HeadlandPerSide(field), icon: "↔")
+                .Option(Tr.T("Edit the headland line on the map"), Tr.T("Drag its corners where the headland should end."),
+                    () => StartEditHeadland(field), icon: "✏️");
+            if (field.HasCustomHeadland)
+                sheet.Option(string.Format(Inv, Tr.T("Back to the same width all round ({0:0.0} m)"), width), null, () =>
+                {
+                    AppState.Fields.SetHeadland(field.Id, null);
+                    AppState.RefreshField();
+                }, icon: "↺");
+            sheet.Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet).Show();
+        }
+
+        /// <summary>A width for each side of the field (sides found from the boundary's corners).</summary>
+        private void HeadlandPerSide(Field field)
+        {
+            LocalPlane plane = field.CreatePlane();
+            List<GeoPoint> corners = HeadlandBuilder.Simplify(field.BoundaryLocal(plane));
+            List<FieldSide> sides = HeadlandBuilder.Sides(corners);
+            double width = AppState.Settings.HeadlandWidthMeters;
+            double fallback = width > 0 ? width : 2 * Math.Max(1, AppState.Settings.WorkingWidthMeters);
+
+            var box = new LinearLayout(this) { Orientation = Orientation.Vertical };
+            box.SetPadding(Dp(8), 0, Dp(8), Dp(8));
+            var inputs = new List<EditText>();
+            foreach (FieldSide side in sides)
+            {
+                var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+                row.SetGravity(GravityFlags.CenterVertical);
+                TextView label = Ui.Text(this, 17, false, "#212121");
+                label.Text = Tr.F("{0}, {1:0} m", Tr.T(side.Compass + " side"), side.LengthMeters); // "North side" ... are whole entries in Tr
+                row.AddView(label, Ui.Weight(1));
+                var input = new EditText(this) { Text = fallback.ToString("0.#", Inv), Gravity = GravityFlags.Right };
+                input.InputType = global::Android.Text.InputTypes.ClassNumber | global::Android.Text.InputTypes.NumberFlagDecimal;
+                input.SetSingleLine(true);
+                row.AddView(input, new LinearLayout.LayoutParams(Dp(110), ViewGroup.LayoutParams.WrapContent));
+                TextView m = Ui.Text(this, 17, false, "#607D8B");
+                m.Text = " m";
+                row.AddView(m);
+                box.AddView(row);
+                inputs.Add(input);
+            }
+            box.AddView(Ui.Hint(this, Tr.T("0 = no headland on that side. Directions: the way the side faces, out of the field.")));
+
+            new Sheet(this, Tr.F("Headland of {0}", field.Name), Tr.T("Width of the headland on each side")).Content(box)
+                .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
+                .Button(Tr.T("Save"), () =>
+                {
+                    double[] widths = inputs.Select(i => AppSettings.ParseMeters(i.Text, fallback)).ToArray();
+                    List<GeoPoint> line = HeadlandBuilder.Build(corners, sides, widths);
+                    if (BoundaryEditor.CrossesItself(line) || line.Any(p => !Geometry.Contains(field.BoundaryLocal(plane), p)))
+                    {
+                        Toast_(Tr.T("These widths do not fit the field: make them smaller"), true);
+                        return;
+                    }
+                    AppState.Fields.SetHeadland(field.Id, line.Select(p =>
+                    {
+                        plane.ToWgs84(p, out double lat, out double lon);
+                        return new TrackPoint(lat, lon);
+                    }).ToList());
+                    AppState.RefreshField();
+                    Toast_(Tr.T("Headland saved"));
+                }, Sheet.Kind.Primary)
+                .Show();
+        }
+
+        /// <summary>After a new boundary: a headland line set by hand that no longer fits inside is dropped.</summary>
+        private void DropHeadlandOutside(Field field)
+        {
+            Field f = AppState.Fields.Fields.FirstOrDefault(x => x.Id == field.Id);
+            if (f == null || !f.HasCustomHeadland || !f.HasBoundary) return;
+            LocalPlane plane = f.CreatePlane();
+            List<GeoPoint> outer = f.BoundaryLocal(plane);
+            if (f.Headland.All(p => Geometry.Contains(outer, plane.ToLocal(p.Latitude, p.Longitude)))) return;
+            AppState.Fields.SetHeadland(f.Id, null);
+            Toast_(Tr.T("The headland line set by hand did not fit the new boundary: back to the same width all round"), true);
+        }
+
+        /// <summary>The headland line (the one set before, or the one from the width) in the map editor.</summary>
+        private void StartEditHeadland(Field field)
+        {
+            LocalPlane plane = field.CreatePlane();
+            List<GeoPoint> line;
+            if (field.HasCustomHeadland) line = field.Headland.Select(p => plane.ToLocal(p.Latitude, p.Longitude)).ToList();
+            else
+            {
+                double width = AppState.Settings.HeadlandWidthMeters;
+                if (width <= 0) width = 2 * Math.Max(1, AppState.Settings.WorkingWidthMeters);
+                line = HeadlandBuilder.Simplify(FieldShape.Grow(HeadlandBuilder.Simplify(field.BoundaryLocal(plane)), -width));
+            }
+            List<TrackPoint> wgs = line.Select(p =>
+            {
+                plane.ToWgs84(p, out double lat, out double lon);
+                return new TrackPoint(lat, lon);
+            }).ToList();
+            if (wgs.Count < 3) return;
+            BoundaryEditor ed = BoundaryEditor.ForBoundary(wgs);
+            field.TryGetCentre(out double cLat, out double cLon);
+            double size = Math.Max(60, Math.Sqrt(Math.Max(1, field.AreaHectares * 10000)) * 1.6);
+            StartEditor(ed, field, cLat, cLon, size, TargetHeadland);
+        }
+
         // ---------------------------------------------------------------- obstacles (inner boundaries)
 
         /// <summary>The open field's obstacles: edit or delete each, add one by drawing or driving round it.</summary>
@@ -580,6 +698,24 @@ namespace AgOpenGPS.Droid
         {
             BoundaryEditor ed = _editor;
             if (ed == null) return;
+            if (_editTarget == TargetHeadland)
+            {
+                Field hf = AppState.Fields.Fields.FirstOrDefault(f => f.Id == _editFieldId);
+                List<TrackPoint> line = ed.Finish(out string herr, 10);
+                if (line == null) { Toast_(Tr.T(herr), true); return; }
+                if (hf == null) { StopEditor(); return; }
+                LocalPlane hp = hf.CreatePlane();
+                if (line.Any(p => !Geometry.Contains(hf.BoundaryLocal(hp), hp.ToLocal(p.Latitude, p.Longitude))))
+                {
+                    Toast_(Tr.T("The headland line must be inside the field boundary"), true);
+                    return;
+                }
+                StopEditor();
+                AppState.Fields.SetHeadland(hf.Id, line);
+                AppState.RefreshField();
+                Toast_(Tr.T("Headland saved"));
+                return;
+            }
             bool hole = _editTarget != TargetBoundary;
             List<TrackPoint> boundary = ed.Finish(out string error, hole ? 4 : 100);
             if (boundary == null)
@@ -608,6 +744,7 @@ namespace AgOpenGPS.Droid
             }
             StopEditor();
             AppState.Fields.SetBoundary(field.Id, boundary);
+            DropHeadlandOutside(field);
             AppState.RefreshField();
             Toast_(string.Format(Inv, Tr.T("Boundary of {0} saved: {1:0.00} ha"), field.Name, ed.AreaSquareMeters / 10000), true);
         }
@@ -636,10 +773,12 @@ namespace AgOpenGPS.Droid
             _editRow.Visibility = on ? ViewStates.Visible : ViewStates.Gone;
             if (!on) return;
             bool hole = _editTarget != TargetBoundary;
-            _editSave.Text = hole ? Tr.T("Save obstacle") : ed.Drawing ? Tr.T("Finish boundary") : Tr.T("Save boundary");
+            _editSave.Text = _editTarget == TargetHeadland ? Tr.T("Save headland") : hole ? Tr.T("Save obstacle") : ed.Drawing ? Tr.T("Finish boundary") : Tr.T("Save boundary");
             _editUndo.Enabled = ed.CanUndo;
             double ha = ed.AreaSquareMeters / 10000;
-            string text = hole
+            string text = _editTarget == TargetHeadland
+                ? Tr.T("Headland line: drag a corner to where the headland should end, tap + to add one, hold a corner to delete it.")
+                : hole
                 ? string.Format(Inv, Tr.T("Obstacle: {0} corners, {1:0} m². Tap the corners; drag one to move it, hold to delete."), ed.Count, ed.AreaSquareMeters)
                 : ed.Drawing
                 ? (ed.Count == 0 ? Tr.T("Tap the first corner of the field on the map.")
@@ -705,6 +844,7 @@ namespace AgOpenGPS.Droid
                 return;
             }
             AppState.Fields.SetBoundary(field.Id, boundary);
+            DropHeadlandOutside(field);
             AppState.RefreshField();
             Toast_(string.Format(Inv, Tr.T("Boundary of {0} saved: {1:0.00} ha"), field.Name, area / 10000), true);
         }
@@ -958,6 +1098,7 @@ namespace AgOpenGPS.Droid
             bool editing = _editor != null;
             _editBoundary.Visibility = !editing && !g.RecordingBoundary && field != null && field.HasBoundary ? ViewStates.Visible : ViewStates.Gone;
             _obstacles.Visibility = _editBoundary.Visibility;
+            _headlandButton.Visibility = _editBoundary.Visibility;
             if (field != null && field.Holes != null && field.Holes.Count > 0) _obstacles.Text = Tr.F("Obstacles ({0})...", field.Holes.Count);
             else _obstacles.Text = Tr.T("Obstacles...");
             if (editing)
@@ -1319,6 +1460,8 @@ namespace AgOpenGPS.Droid
             panel.AddView(_editBoundary);
             _obstacles = Ui.Button(this, Tr.T("Obstacles..."), ShowObstacles, 48);
             panel.AddView(_obstacles);
+            _headlandButton = Ui.Button(this, Tr.T("Headland..."), ShowHeadland, 48);
+            panel.AddView(_headlandButton);
             // While a boundary is drawn or edited on the map.
             _editRow = new LinearLayout(this) { Orientation = Orientation.Vertical };
             _editSave = Ui.Button(this, Tr.T("Save boundary"), SaveEditor, 56);

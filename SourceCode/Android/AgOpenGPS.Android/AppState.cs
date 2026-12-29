@@ -88,7 +88,7 @@ namespace AgOpenGPS.Droid
                     SecondsSinceCorrection = n != null && n.Frames > 0 && n.SecondsSinceLastFrame >= 0 ? n.SecondsSinceLastFrame : double.NaN,
                     CrossTrackMeters = g.Result?.CrossTrackMeters ?? double.NaN,
                     SpeedKmh = receiving ? st.Latest.SpeedKmh : double.NaN,
-                    DistanceToHeadland = g.HeadlandWidth > 0 ? g.DistanceToHeadland : double.NaN,
+                    DistanceToHeadland = g.DistanceToHeadland, // NaN without a headland (no width and no line set by hand)
                 };
 
                 // The job log follows Work (also the automatic headland pauses).

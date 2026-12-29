@@ -119,6 +119,16 @@ Na kartici **Vožnja** pritisnite **📍 Označi mjesto** i odaberite **Kamen**,
 
 Uz *Rad se isključuje na uvrtinama i ponovno uključuje u glavnom dijelu*, Rad se isključuje kad priključak uđe u uvrtine i ponovno uključuje kad se vrati u glavni dio (gumb u međuvremenu pokazuje **Rad: uvrtine**). To vrijedi samo nakon što ste sami uključili Rad; ručno isključivanje zaustavlja automatiku.
 
+### Uvrtine po parceli
+
+Na kartici **Parcela**, **Uvrtine...** postavlja uvrtine otvorene parcele:
+
+- **Širina po stranama**: svaka strana parcele (npr. *Sjeverna strana, 210 m*) dobiva svoju širinu: široko na krajevima gdje okrećete, usko ili 0 uz duge strane.
+- **Uredi crtu uvrtina na karti**: povucite njezine kutove do mjesta gdje uvrtine trebaju završiti.
+- **Natrag na istu širinu svuda** uklanja vlastitu crtu parcele i ponovno koristi širinu iz Postavki.
+
+Prepreke zadržavaju pojas uvrtina širine iz Postavki. Vlastita crta parcele uklanja se kad nova međa više ne stane oko nje.
+
 ## Dnevnik poslova
 
 Posao počinje s **Rad: UKLJ.** na parceli i bilježi datum, početak i kraj, radno vrijeme, obrađene hektare, prijeđeni put i prosječnu brzinu. Promjena parcele ili odspajanje ga završava. **Poslovi...** (ispod statistike) prikazuje poslove: **Izvoz...** ih sprema kao **CSV** (Excel) ili **PDF** (za ispis), **Završi posao** zatvara trenutni.

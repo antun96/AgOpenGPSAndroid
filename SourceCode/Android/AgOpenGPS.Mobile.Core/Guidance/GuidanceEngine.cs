@@ -346,7 +346,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         {
             _toolInHeadland = null;
             _toolToHeadland = double.NaN;
-            if (_headlandWidth <= 0 || _fieldPoly == null || _fieldPoly.Count < 3 || tool == null || !tool.HasPosition) return;
+            if (_shape == null || !_shape.HasHeadland(_headlandWidth) || tool == null || !tool.HasPosition) return;
 
             GeoPoint p = _fieldPlane.ToLocal(tool.Latitude, tool.Longitude);
             double toHeadland = _shape.ToHeadland(p, _headlandWidth);
@@ -787,7 +787,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 if (_shape != null)
                 {
                     foreach (List<GeoPoint> h in _shape.Holes) s.Holes.Add(Geometry.Reproject(h, _fieldPlane, draw));
-                    if (_headlandWidth > 0)
+                    if (_shape.HasHeadland(_headlandWidth))
                     {
                         // The field edge moved inwards, each obstacle's edge moved outwards.
                         List<List<GeoPoint>> lines = _shape.HeadlandLines(_headlandWidth);

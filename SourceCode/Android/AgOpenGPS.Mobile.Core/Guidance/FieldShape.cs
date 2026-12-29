@@ -19,6 +19,15 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public List<GeoPoint> Outer { get; }
         public List<List<GeoPoint>> Holes { get; }
 
+        /// <summary>
+        /// The field's own headland line (width per side or edited by hand), or null for the same
+        /// width all round. Obstacles keep a ring of the set width.
+        /// </summary>
+        public List<GeoPoint> CustomHeadland { get; set; }
+
+        /// <summary>There is a headland at all: a width, or a line set by hand.</summary>
+        public bool HasHeadland(double width) => width > 0 || (CustomHeadland != null && CustomHeadland.Count >= 3);
+
         /// <summary>Square metres of workable ground: the outer area minus the obstacles inside it.</summary>
         public double Area
         {
@@ -55,8 +64,21 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         /// </summary>
         public double ToHeadland(GeoPoint p, double headlandWidth)
         {
-            double toEdge = DistanceToEdge(p);
-            return Contains(p) ? toEdge - headlandWidth : -(toEdge + headlandWidth);
+            if (CustomHeadland == null || CustomHeadland.Count < 3)
+            {
+                double toEdge = DistanceToEdge(p);
+                return Contains(p) ? toEdge - headlandWidth : -(toEdge + headlandWidth);
+            }
+            // The line set by hand for the field edge...
+            double d = Geometry.DistanceToEdge(CustomHeadland, p);
+            double result = Geometry.Contains(CustomHeadland, p) ? d : -d;
+            // ...and a ring of the set width round each obstacle.
+            foreach (List<GeoPoint> h in Holes)
+            {
+                double toHole = Geometry.DistanceToEdge(h, p);
+                result = Math.Min(result, Geometry.Contains(h, p) ? -(toHole + headlandWidth) : toHole - headlandWidth);
+            }
+            return result;
         }
 
         /// <summary>
@@ -66,9 +88,9 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public List<List<GeoPoint>> HeadlandLines(double width)
         {
             var lines = new List<List<GeoPoint>>();
-            if (width <= 0) return lines;
-            lines.Add(Grow(Outer, -width));
-            foreach (List<GeoPoint> h in Holes) lines.Add(Grow(h, width));
+            if (!HasHeadland(width)) return lines;
+            lines.Add(CustomHeadland != null && CustomHeadland.Count >= 3 ? CustomHeadland : Grow(Outer, -width));
+            if (width > 0) foreach (List<GeoPoint> h in Holes) lines.Add(Grow(h, width));
             return lines;
         }
 

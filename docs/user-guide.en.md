@@ -119,6 +119,16 @@ On the **Drive** tab press **📍 Mark a spot** and choose **Stone**, **Wet spot
 
 With *Work off in the headland, on again in the main part*, Work switches off when the implement enters the headland and on again when it is back in the main part (the button shows **Work: headland** meanwhile). This happens only after you switched Work on yourself; switching it off by hand stops the automatic.
 
+### Headland per field
+
+On the **Field** tab, **Headland...** sets the headland for the open field:
+
+- **Width per side**: each side of the field (e.g. *North side, 210 m*) gets its own width: wide at the ends where you turn, narrow or 0 along the long sides.
+- **Edit the headland line on the map**: drag its corners to where the headland should end.
+- **Back to the same width all round** drops the field's own line and uses the width from Settings again.
+
+Obstacles keep a headland ring of the width from Settings. A field's own line is dropped when a new boundary no longer fits round it.
+
 ## Job log
 
 A job starts with **Work: ON** in a field and records the date, start and end, working time, hectares worked, distance and average speed. Changing the field or disconnecting ends it. **Jobs...** (under the statistics) lists the jobs: **Export...** saves them as **CSV** (Excel) or **PDF** (for printing), **End job** closes the current one.
