@@ -147,7 +147,7 @@ namespace AgOpenGPS.Droid
             row.Background = highlight ? Rounded("#E8F5E9", 8, Green, 2) : Pressable();
             if (icon != null)
             {
-                row.AddView(icon, new LinearLayout.LayoutParams(Dp(52), Dp(52)) { RightMargin = Dp(14) });
+                row.AddView(icon, new LinearLayout.LayoutParams(Dp(64), Dp(64)) { RightMargin = Dp(14) });
             }
             var texts = new LinearLayout(_a) { Orientation = Orientation.Vertical };
             var line1 = new LinearLayout(_a) { Orientation = Orientation.Horizontal };
@@ -400,24 +400,42 @@ namespace AgOpenGPS.Droid
         }
     }
 
-    /// <summary>A small picture of a field's shape for list rows (a grey box when it has no boundary).</summary>
+    /// <summary>
+    /// A small picture of a field for list rows: its outline over the satellite picture (when the
+    /// satellite map is on), else a plain shape; a grey box when it has no boundary.
+    /// </summary>
     public sealed class ShapeIcon : View
     {
         private readonly List<(double X, double Y)> _pts = new List<(double, double)>();
         private readonly Paint _fill = new Paint(PaintFlags.AntiAlias), _edge = new Paint(PaintFlags.AntiAlias), _bg = new Paint(PaintFlags.AntiAlias);
+        private readonly Paint _satEdge = new Paint(PaintFlags.AntiAlias), _satShadow = new Paint(PaintFlags.AntiAlias);
         private readonly string _empty;
+        private readonly AgOpenGPS.Mobile.Core.Guidance.LocalPlane _plane;
+        private int _tries;
 
-        public ShapeIcon(Context c, IReadOnlyList<AgOpenGPS.Mobile.Core.Guidance.GeoPoint> local, string colour, string emptyText) : base(c)
+        public ShapeIcon(Context c, IReadOnlyList<AgOpenGPS.Mobile.Core.Guidance.GeoPoint> local, string colour, string emptyText,
+            AgOpenGPS.Mobile.Core.Guidance.LocalPlane plane = null) : base(c)
         {
+            float d = c.Resources.DisplayMetrics.Density;
             if (local != null) foreach (var p in local) _pts.Add((p.Easting, p.Northing));
             Color col = Color.ParseColor(colour);
             _fill.Color = new Color(col.R, col.G, col.B, (byte)50);
             _edge.Color = col;
             _edge.SetStyle(Paint.Style.Stroke);
-            _edge.StrokeWidth = 2.5f * c.Resources.DisplayMetrics.Density;
+            _edge.StrokeWidth = 2.5f * d;
             _edge.StrokeJoin = Paint.Join.Round;
+            // Over the satellite picture: yellow with a thin dark edge, readable on any ground.
+            _satEdge.Color = Color.ParseColor("#FFEB3B");
+            _satEdge.SetStyle(Paint.Style.Stroke);
+            _satEdge.StrokeWidth = 2f * d;
+            _satEdge.StrokeJoin = Paint.Join.Round;
+            _satShadow.Color = Color.Argb(200, 0, 0, 0);
+            _satShadow.SetStyle(Paint.Style.Stroke);
+            _satShadow.StrokeWidth = 4f * d;
+            _satShadow.StrokeJoin = Paint.Join.Round;
             _bg.Color = Color.ParseColor("#ECEFF1");
             _empty = emptyText;
+            _plane = plane;
         }
 
         protected override void OnDraw(Canvas canvas)
@@ -434,14 +452,32 @@ namespace AgOpenGPS.Droid
             foreach (var (x, y) in _pts) { minX = Math.Min(minX, x); maxX = Math.Max(maxX, x); minY = Math.Min(minY, y); maxY = Math.Max(maxY, y); }
             double pad = 7 * d, s = Math.Min((w - 2 * pad) / Math.Max(1e-6, maxX - minX), (h - 2 * pad) / Math.Max(1e-6, maxY - minY));
             double ox = (w - (maxX - minX) * s) / 2, oy = (h - (maxY - minY) * s) / 2;
+            (float X, float Y) ToScreen(double e, double n) => ((float)(ox + (e - minX) * s), (float)(h - oy - (n - minY) * s)); // north up
             using (var path = new Path())
             {
                 for (int i = 0; i < _pts.Count; i++)
                 {
-                    float px = (float)(ox + (_pts[i].X - minX) * s), py = (float)(h - oy - (_pts[i].Y - minY) * s); // north up
+                    var (px, py) = ToScreen(_pts[i].X, _pts[i].Y);
                     if (i == 0) path.MoveTo(px, py); else path.LineTo(px, py);
                 }
                 path.Close();
+
+                if (_plane != null && SatelliteBackdrop.Enabled)
+                {
+                    canvas.Save();
+                    using (var clip = new Path())
+                    {
+                        clip.AddRoundRect(0, 0, w, h, 6 * d, 6 * d, Path.Direction.Cw);
+                        canvas.ClipPath(clip);
+                    }
+                    bool complete = SatelliteBackdrop.Draw(canvas, this, _plane, s, p => ToScreen(p.Easting, p.Northing));
+                    SatelliteBackdrop.DimOutside(canvas, this, path);
+                    canvas.DrawPath(path, _satShadow);
+                    canvas.DrawPath(path, _satEdge);
+                    canvas.Restore();
+                    if (!complete) SatelliteBackdrop.RetryLater(this, ref _tries);
+                    return;
+                }
                 canvas.DrawPath(path, _fill);
                 canvas.DrawPath(path, _edge);
             }

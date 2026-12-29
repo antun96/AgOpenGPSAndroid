@@ -9,8 +9,9 @@ using AgOpenGPS.Mobile.Core.Guidance;
 namespace AgOpenGPS.Droid
 {
     /// <summary>
-    /// A small north-up map of a field without the satellite picture: boundary, guidance lines and
-    /// (for a job) the strip worked, drawn at the implement width. For the Records screen.
+    /// A small north-up map of a field over the satellite picture (when the satellite map is on):
+    /// boundary, guidance lines and (for a job) the strip worked, drawn at the implement width.
+    /// For the Records screen.
     /// </summary>
     public sealed class FieldPreviewView : View
     {
@@ -23,6 +24,8 @@ namespace AgOpenGPS.Droid
         private List<List<TrackPoint>> _lines = new List<List<TrackPoint>>();
         private List<List<TrackPoint>> _tracks = new List<List<TrackPoint>>();
         private double _stripWidth;
+        private readonly Paint _shadow = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(200, 0, 0, 0) };
+        private int _tries;
 
         public FieldPreviewView(Context context) : base(context)
         {
@@ -35,6 +38,10 @@ namespace AgOpenGPS.Droid
             _strip.StrokeCap = Paint.Cap.Butt;
             _strip.StrokeJoin = Paint.Join.Round;
             _text.TextSize = 14 * d;
+            _shadow.SetStyle(Paint.Style.Stroke);
+            _shadow.StrokeWidth = 4 * d;
+            _shadow.StrokeJoin = Paint.Join.Round;
+            _edge.StrokeJoin = Paint.Join.Round;
             SetBackgroundColor(Color.ParseColor("#1B1F23"));
         }
 
@@ -45,6 +52,7 @@ namespace AgOpenGPS.Droid
             _lines = (lines ?? Enumerable.Empty<AbLine>()).Select(l => l.Points.ToList()).Where(p => p.Count >= 2).ToList();
             _tracks = (tracks ?? Enumerable.Empty<TrackPiece>()).Select(p => p.Points).Where(p => p.Count >= 2).ToList();
             _stripWidth = stripWidth;
+            _tries = 0;
             Invalidate();
         }
 
@@ -80,11 +88,21 @@ namespace AgOpenGPS.Droid
                 return path;
             }
 
+            bool satellite = SatelliteBackdrop.Enabled;
+            if (satellite)
+            {
+                // The satellite picture under everything; the ground outside the field a little darker.
+                bool complete = SatelliteBackdrop.Draw(canvas, this, plane, scale,
+                    p => (ox + (float)((p.Easting - minE) * scale), oy + (float)((maxN - p.Northing) * scale)));
+                if (!complete) SatelliteBackdrop.RetryLater(this, ref _tries);
+                if (edge.Count >= 3) using (Path p = ToPath(edge, true)) SatelliteBackdrop.DimOutside(canvas, this, p, 100);
+            }
             if (edge.Count >= 3)
                 using (Path p = ToPath(edge, true))
                 {
                     _fill.SetStyle(Paint.Style.Fill);
-                    canvas.DrawPath(p, _fill);
+                    if (satellite) canvas.DrawPath(p, _shadow);
+                    else canvas.DrawPath(p, _fill);
                     canvas.DrawPath(p, _edge);
                 }
             _strip.StrokeWidth = (float)System.Math.Max(2, _stripWidth * scale);

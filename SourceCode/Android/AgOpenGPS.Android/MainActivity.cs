@@ -201,7 +201,8 @@ namespace AgOpenGPS.Droid
                 if (!string.IsNullOrEmpty(f.Crop)) parts.Add(f.Crop);
                 string right = double.IsNaN(away) ? null : away < 1 ? Tr.T("here")
                     : away < 1000 ? away.ToString("0", Inv) + " m" : (away / 1000).ToString("0.0", Inv) + " km";
-                var icon = new ShapeIcon(this, f.HasBoundary ? f.BoundaryLocal(f.CreatePlane()) : null, isOpen ? "#2E7D32" : "#1565C0", Tr.T("no boundary"));
+                LocalPlane fieldPlane = f.CreatePlane();
+                var icon = new ShapeIcon(this, fieldPlane != null ? f.BoundaryLocal(fieldPlane) : null, isOpen ? "#2E7D32" : "#1565C0", Tr.T("no boundary"), fieldPlane);
                 sheet.Row(f.Name, string.Join(" · ", parts), () => AppState.OpenField(f), icon, right,
                     isOpen ? Tr.T("OPEN") : null, isOpen, FieldMenu(f));
             }

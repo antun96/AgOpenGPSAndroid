@@ -51,7 +51,7 @@ Na kartici **Vožnja** gumb ispod *Priključak* pokazuje onaj u uporabi (npr. **
 
 ## Parcele
 
-- **Parcela: ...** (na kartici **Parcela**) otvara popis parcela: otvorena na vrhu, zatim najbliže prve, svaka s oblikom, površinom, linijama, kulturom i udaljenošću.
+- **Parcela: ...** (na kartici **Parcela**) otvara popis parcela: otvorena na vrhu, zatim najbliže prve, svaka sa slikom na satelitskoj karti (kad je satelitska karta uključena), površinom, linijama, kulturom i udaljenošću.
 - Dodirnite parcelu da je otvorite. Njezin gumb **⋮**: preimenuj, uredi među na karti, očisti obrađenu površinu, izvezi, obriši.
 - Na dnu: **+ Nova parcela**, **Uvezi...** (obrisi u GeoJSON ili KML), **Izvezi sve...** (međe i linije u datoteku, kao sigurnosna kopija ili za drugi tablet) i **Zatvori parcelu**.
 
