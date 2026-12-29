@@ -598,6 +598,22 @@ namespace AgOpenGPS.Droid
             ["The service closed the connection without sending corrections."] = "Usluga je zatvorila vezu bez slanja korekcija.",
             ["The service closed the connection. Reconnecting."] = "Usluga je zatvorila vezu. Ponovno spajanje.",
             ["The service answered something AgIO does not understand."] = "Usluga je odgovorila nešto što AgIO ne razumije.",
+            // Boundary drawn or edited on the map
+            ["Draw on the map (tap the corners)"] = "Crtanjem na karti (dodirnite kutove)",
+            ["No position yet: move the map to the field, then tap its corners"] = "Još nema položaja: pomaknite kartu do parcele, pa dodirnite njezine kutove",
+            ["The field was deleted while editing"] = "Parcela je obrisana tijekom uređivanja",
+            ["Discard the changes to the boundary?"] = "Odbaciti promjene međe?",
+            ["Discard"] = "Odbaci",
+            ["Save boundary"] = "Spremi među",
+            ["Tap the first corner of the field on the map."] = "Dodirnite prvi kut parcele na karti.",
+            ["Drawing the boundary: {0} corners, {1:0.00} ha. Tap the next corner, or Finish."] = "Crtanje međe: kutova {0}, {1:0.00} ha. Dodirnite sljedeći kut, ili Završi.",
+            ["Editing: {0:0.00} ha. Drag a corner, tap + to add one, hold a corner to delete it."] = "Uređivanje: {0:0.00} ha. Povucite kut, dodirnite + za novi kut, držite kut da ga obrišete.",
+            ["The edges cross: move a corner."] = "Stranice se križaju: pomaknite kut.",
+            ["Edit boundary on the map"] = "Uredi među na karti",
+            ["Undo last change"] = "Poništi zadnju promjenu",
+            ["A boundary needs at least 3 corners"] = "Međa treba barem 3 kuta",
+            ["The boundary crosses itself: move a corner so the edges do not cross"] = "Međa se sama križa: pomaknite kut tako da se stranice ne križaju",
+            ["The boundary is too small (under 100 m²)"] = "Međa je premala (ispod 100 m²)",
         };
     }
 }

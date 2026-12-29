@@ -27,7 +27,7 @@
 - **3D**: naginje kartu pa vidite daleko naprijed (ponovno za više, zatim **2D** za ravno). Ili povucite dva prsta gore ili dolje.
 - **Kompas** (okrugli gumb, crvena igla = sjever): dodir za sjever gore, ponovni dodir da se karta okreće s traktorom. Okretanjem dva prsta kartu okrećete rukom.
 - Desna ploča, kartica **Vožnja**: **Rad**, statistika, **Pomak**, **Poslovi...** te koja su parcela i linija u uporabi.
-- Kartica **Parcela**: odabir parcele, snimanje međe (**Kut** i **Poništi** u načinu kutova).
+- Kartica **Parcela**: odabir parcele, snimanje međe (**Kut** i **Poništi** u načinu kutova), crtanje i uređivanje međe na karti.
 - Kartica **Linije**: **Ravna** ili **Krivulja**, **A** i **B** te spremljene **Linije...**.
 - Snimanje međe ili linije samo otvara svoju karticu; kad završi, vraćate se na **Vožnja**.
 - **☰ Izbornik** (gore desno): **Evidencija**, **Postavke** i **Pomoć**.
@@ -51,7 +51,28 @@ Pritisnite **Snimi među**, zatim odaberite:
 - **Vožnjom uz rub**: obiđite parcelu s podignutim priključkom i pritisnite **Završi među** unutar 30 m od početka.
 - **Kutovima (ravne stranice)**: odvezite se do svakog kuta i pritisnite **Kut** (**Poništi** briše zadnji). Nakon zadnjeg kuta pritisnite **Završi među**. Nije potrebno vraćati se na početak.
 
-Zatim odaberite što prati rub: sredina priključka ili njegov lijevi ili desni kraj.
+Zatim odaberite što prati rub: sredina priključka ili njegov lijevi ili desni kraj. Bočni pomak priključka iz njegovih postavki je uračunat, pa s bočnom kosilicom rub prati kosilicu, a ne traktor.
+
+### Crtanje međe na karti
+
+Gdje satelitska karta prikazuje parcelu, među možete nacrtati bez vožnje:
+
+1. Pritisnite **Snimi među** i odaberite **Crtanjem na karti (dodirnite kutove)**.
+2. Pomaknite i povećajte kartu do parcele, pa redom dodirnite njezine kutove, oko parcele.
+3. Pritisnite **Završi među**. Zadnji kut se sam spaja s prvim.
+
+- **Poništi zadnju promjenu** vraća zadnji kut ili promjenu; **Odustani** odbacuje crtež.
+- Satelitska slika može odstupati 1–3 m: za točan rub odvezite ga, ili provjerite nacrtani rub na parceli.
+
+### Uređivanje međe na karti
+
+Kad se međa parcele razlikuje od stvarne (katastarska čestica, uvezena datoteka, pogreška), ispravite je umjesto ponovne vožnje: pritisnite **Uredi među na karti**.
+
+- **Povucite** žuti kut da ga pomaknete.
+- Dodirnite **+** na sredini stranice za novi kut na tom mjestu.
+- **Držite** kut mirno da ga obrišete.
+- **Poništi zadnju promjenu**, zatim **Spremi među**, ili **Odustani** da ostane stara.
+- Ako se stranice križaju, među nije moguće spremiti: pomaknite kut dok se ne prestanu križati.
 
 ## Linije navođenja
 

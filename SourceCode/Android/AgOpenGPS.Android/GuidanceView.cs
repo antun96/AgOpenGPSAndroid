@@ -12,7 +12,7 @@ namespace AgOpenGPS.Droid
     /// the vehicle sits low in the middle, the current pass is bold, neighbouring passes thin, and
     /// a line being recorded is drawn in orange.
     /// </summary>
-    public sealed class GuidanceView : View
+    public sealed partial class GuidanceView : View
     {
         private readonly Paint _current = Stroke(Palette.CurrentPass, 5);
         private readonly Paint _other = Stroke(Palette.OtherPass, 2);
@@ -256,6 +256,7 @@ namespace AgOpenGPS.Droid
 
         public override bool OnTouchEvent(MotionEvent e)
         {
+            if (EditorTouch(e)) return true;
             _pinch.OnTouchEvent(e);
             if (e.PointerCount >= 2) TwoFingers(e);
             else if (!_pinch.IsInProgress) _gestures.OnTouchEvent(e);
@@ -356,11 +357,13 @@ namespace AgOpenGPS.Droid
                 _v.Pan(e2.GetX(), e2.GetY(), distanceX, distanceY);
                 return true;
             }
-            public override bool OnSingleTapConfirmed(MotionEvent e) => _v.TapAt(e.GetX(), e.GetY());
+            // While a boundary is edited every tap counts at once (quick taps add corners); no double-tap zoom.
+            public override bool OnSingleTapUp(MotionEvent e) => _v.Editor != null && _v.EditorTap(e.GetX(), e.GetY());
+            public override bool OnSingleTapConfirmed(MotionEvent e) => _v.Editor == null && _v.TapAt(e.GetX(), e.GetY());
 
             public override bool OnDoubleTap(MotionEvent e)
             {
-                _v.ZoomBy(2);
+                if (_v.Editor == null) _v.ZoomBy(2);
                 return true;
             }
         }
@@ -372,6 +375,8 @@ namespace AgOpenGPS.Droid
             base.OnDraw(canvas);
             canvas.DrawColor(Color.ParseColor(Palette.MapBackground));
             GuidanceSnapshot s = _snap;
+            // Drawing a boundary with no position and no field yet: the editor's plane places the map.
+            if (s != null && s.DrawPlane == null && Editor != null) s.DrawPlane = Editor.Plane;
 
             if (s?.DrawPlane == null)
             {
@@ -423,6 +428,7 @@ namespace AgOpenGPS.Droid
 
             double h = heading * Math.PI / 180.0;
             double sin = Math.Sin(h), cos = Math.Cos(h);
+            _frameSin = sin; _frameCos = cos; _frameCx = cx; _frameCy = cy;
 
             // The tilt is one matrix over the whole flat drawing; text on top is drawn after it.
             var persp = new MapPerspective(_tilt, cx, cy, 1.5 * Math.Max(1, Height));
@@ -539,11 +545,12 @@ namespace AgOpenGPS.Droid
             }
 
             canvas.Restore(); // end of the tilted drawing
+            if (Editor != null) DrawEditor(canvas, s, persp);
 
             // Field markers: round pins with a letter, drawn upright also on a tilted map.
             _markerSpots.Clear();
             IReadOnlyList<AgOpenGPS.Mobile.Core.FieldMarker> markers = Markers;
-            if (markers != null && markers.Count > 0)
+            if (markers != null && markers.Count > 0 && Editor == null)
             {
                 float r = 11 * _density;
                 _markerText.TextSize = 12 * _density;
@@ -579,7 +586,7 @@ namespace AgOpenGPS.Droid
             if (Map != null && !string.IsNullOrEmpty(MapAttribution))
                 canvas.DrawText(MapAttribution, Width - 6 * _density, Height - 6 * _density, _attribution);
 
-            if (s.ActiveLine == null && !s.Recording && !s.RecordingBoundary && s.Boundary.Count < 3)
+            if (s.ActiveLine == null && !s.Recording && !s.RecordingBoundary && s.Boundary.Count < 3 && Editor == null)
                 canvas.DrawText(Tr.T("No line: press A, drive, press B"), Width / 2f, Height * 0.2f, _hint);
 
             // Scale: the width of the view in metres.

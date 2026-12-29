@@ -27,7 +27,7 @@
 - **3D**: tilts the map so you see far ahead (press again for more, then **2D** for flat). Or slide two fingers up or down.
 - **Compass** (round button, red needle = north): tap for north up, tap again to turn with the tractor. Twisting two fingers turns the map by hand.
 - Right panel, tab **Drive**: **Work**, the statistics, **Nudge**, **Jobs...**, and which field and line are in use.
-- Tab **Field**: choose the field, record its boundary (**Corner** and **Undo** in corner mode).
+- Tab **Field**: choose the field, record its boundary (**Corner** and **Undo** in corner mode), draw or edit it on the map.
 - Tab **Lines**: **Straight** or **Curve**, **A** and **B**, and the saved **Lines...**.
 - Recording a boundary or a line opens its tab by itself; when it is done, you are back on **Drive**.
 - **☰ Menu** (top right): **Records**, **Settings** and **Help**.
@@ -51,7 +51,28 @@ Press **Record boundary**, then choose:
 - **Drive along the edge**: drive round the field with the implement up and press **Finish boundary** within 30 m of the start.
 - **Corners (straight sides)**: drive to each corner and press **Corner** (**Undo** removes the last). After the last corner press **Finish boundary**. No need to drive back to the start.
 
-Then choose what follows the edge: the middle of the implement, or its left or right end.
+Then choose what follows the edge: the middle of the implement, or its left or right end. The implement's side offset from its settings is included, so with a side mower the edge follows the mower, not the tractor.
+
+### Drawing the boundary on the map
+
+Where the satellite map shows the field, you can draw the boundary without driving:
+
+1. Press **Record boundary** and choose **Draw on the map (tap the corners)**.
+2. Move and zoom the map to the field, then tap its corners one by one, round the field.
+3. Press **Finish boundary**. The last corner joins the first by itself.
+
+- **Undo last change** takes back the last corner or change; **Cancel** throws the drawing away.
+- The satellite picture can be off by 1–3 m: for an exact edge, drive it, or check the drawn edge in the field.
+
+### Editing a boundary on the map
+
+When a field's boundary differs from reality (a cadastre parcel, an imported file, a mistake), fix it instead of driving again: press **Edit boundary on the map**.
+
+- **Drag** a yellow corner to move it.
+- Tap a **+** in the middle of an edge to add a corner there.
+- **Hold** a corner still to delete it.
+- **Undo last change**, then **Save boundary**, or **Cancel** to keep the old one.
+- If the edges cross, the boundary can't be saved: move a corner until they don't.
 
 ## Guidance lines
 

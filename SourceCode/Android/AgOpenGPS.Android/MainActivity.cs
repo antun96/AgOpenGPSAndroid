@@ -41,7 +41,10 @@ namespace AgOpenGPS.Droid
         private TextView _workLabel;
         private TextView _fixBadge, _fixInfo, _xte, _lineInfo, _edge, _accuracy, _recordInfo, _stats;
         private LightbarView _lightbar;
-        private LinearLayout _simPanel, _cornerRow;
+        private LinearLayout _simPanel, _cornerRow, _editRow;
+        private Button _editBoundary, _editSave, _editUndo;
+        private BoundaryEditor _editor;
+        private string _editFieldId;
         // Right panel in three tabs: driving (default), field set-up, line set-up.
         private enum PanelTab { Drive, Field, Lines }
         private static PanelTab _panelTab = PanelTab.Drive;
@@ -410,9 +413,119 @@ namespace AgOpenGPS.Droid
         {
             new AlertDialog.Builder(this)
                 .SetTitle(Tr.T("How to record the boundary?"))
-                .SetItems(new[] { Tr.T("Drive along the edge"), Tr.T("Corners (straight sides)") },
-                    (s, e) => ChooseBoundarySide(e.Which == 1 ? BoundaryMode.Corners : BoundaryMode.Drive))
+                .SetItems(new[] { Tr.T("Drive along the edge"), Tr.T("Corners (straight sides)"), Tr.T("Draw on the map (tap the corners)") },
+                    (s, e) =>
+                    {
+                        if (e.Which == 2) StartDrawing();
+                        else ChooseBoundarySide(e.Which == 1 ? BoundaryMode.Corners : BoundaryMode.Drive);
+                    })
                 .Show();
+        }
+
+        // ---------------------------------------------------------------- boundary drawn or edited on the map
+
+        /// <summary>A new boundary, tapped corner by corner on the map, starting where the tractor (or another field) is.</summary>
+        private void StartDrawing()
+        {
+            Field field = AppState.Fields.Active;
+            if (field == null) return;
+            GuidanceSnapshot g = AppState.Guidance.GetSnapshot();
+            double lat = double.NaN, lon = double.NaN;
+            if (g.Fix != null && g.Fix.HasPosition)
+            {
+                lat = g.Fix.Latitude;
+                lon = g.Fix.Longitude;
+            }
+            else
+            {
+                foreach (Field f in AppState.Fields.Fields)
+                    if (f.TryGetCentre(out lat, out lon)) break;
+            }
+            if (double.IsNaN(lat))
+            {
+                // No position and no other field: start at the simulator's place; move the map to the field by hand.
+                lat = 45.8150;
+                lon = 15.9819;
+                Toast_(Tr.T("No position yet: move the map to the field, then tap its corners"), true);
+            }
+            StartEditor(new BoundaryEditor(new LocalPlane(lat, lon), drawing: true), field, lat, lon, 400);
+        }
+
+        private void StartEditBoundary()
+        {
+            Field field = AppState.Fields.Active;
+            if (field == null || !field.HasBoundary) return;
+            BoundaryEditor ed = BoundaryEditor.ForBoundary(field.Boundary);
+            field.TryGetCentre(out double lat, out double lon);
+            // Wide enough to see the whole field.
+            double size = Math.Max(60, Math.Sqrt(Math.Max(1, ed.AreaSquareMeters)) * 1.8);
+            StartEditor(ed, field, lat, lon, size);
+        }
+
+        private void StartEditor(BoundaryEditor ed, Field field, double lat, double lon, double meters)
+        {
+            if (AppState.Guidance.IsRecordingBoundary) AppState.Guidance.CancelBoundary();
+            _editor = ed;
+            _editFieldId = field.Id;
+            _view.Editor = ed;
+            _view.LookAt(lat, lon, meters);
+            ShowPanel(PanelTab.Field);
+            RenderEditor();
+        }
+
+        private void SaveEditor()
+        {
+            BoundaryEditor ed = _editor;
+            if (ed == null) return;
+            List<TrackPoint> boundary = ed.Finish(out string error);
+            if (boundary == null)
+            {
+                Toast_(Tr.T(error), true);
+                return;
+            }
+            Field field = AppState.Fields.Fields.FirstOrDefault(f => f.Id == _editFieldId);
+            StopEditor();
+            if (field == null)
+            {
+                Toast_(Tr.T("The field was deleted while editing"), true);
+                return;
+            }
+            AppState.Fields.SetBoundary(field.Id, boundary);
+            AppState.RefreshField();
+            Toast_(string.Format(Inv, Tr.T("Boundary of {0} saved: {1:0.00} ha"), field.Name, ed.AreaSquareMeters / 10000), true);
+        }
+
+        private void CancelEditor()
+        {
+            if (_editor == null) return;
+            if (!_editor.Changed) StopEditor();
+            else Confirm(Tr.T("Discard the changes to the boundary?"), null, Tr.T("Discard"), StopEditor);
+        }
+
+        private void StopEditor()
+        {
+            _editor = null;
+            _editFieldId = null;
+            _view.Editor = null;
+            RenderEditor();
+        }
+
+        /// <summary>Buttons and the info line while a boundary is drawn or edited.</summary>
+        private void RenderEditor()
+        {
+            BoundaryEditor ed = _editor;
+            bool on = ed != null;
+            _editRow.Visibility = on ? ViewStates.Visible : ViewStates.Gone;
+            if (!on) return;
+            _editSave.Text = ed.Drawing ? Tr.T("Finish boundary") : Tr.T("Save boundary");
+            _editUndo.Enabled = ed.CanUndo;
+            double ha = ed.AreaSquareMeters / 10000;
+            string text = ed.Drawing
+                ? (ed.Count == 0 ? Tr.T("Tap the first corner of the field on the map.")
+                    : string.Format(Inv, Tr.T("Drawing the boundary: {0} corners, {1:0.00} ha. Tap the next corner, or Finish."), ed.Count, ha))
+                : string.Format(Inv, Tr.T("Editing: {0:0.00} ha. Drag a corner, tap + to add one, hold a corner to delete it."), ha);
+            if (ed.CrossesItself()) text += "\n" + Tr.T("The edges cross: move a corner.");
+            _recordInfo.Text = text;
         }
 
         private void ChooseBoundarySide(BoundaryMode mode)
@@ -756,6 +869,14 @@ namespace AgOpenGPS.Droid
             _cancelBoundary.Visibility = g.RecordingBoundary ? ViewStates.Visible : ViewStates.Gone;
             ViewStates corners = g.RecordingBoundary && g.BoundaryMode == BoundaryMode.Corners ? ViewStates.Visible : ViewStates.Gone;
             _cornerRow.Visibility = corners;
+            bool editing = _editor != null;
+            _editBoundary.Visibility = !editing && !g.RecordingBoundary && field != null && field.HasBoundary ? ViewStates.Visible : ViewStates.Gone;
+            if (editing)
+            {
+                _boundary.Visibility = _cancelBoundary.Visibility = _cornerRow.Visibility = ViewStates.Gone;
+                if (field == null || field.Id != _editFieldId) StopEditor(); // the field was closed or changed
+            }
+            else _boundary.Visibility = ViewStates.Visible;
 
             // Line recording state.
             _cancel.Visibility = g.Recording ? ViewStates.Visible : ViewStates.Gone;
@@ -778,6 +899,7 @@ namespace AgOpenGPS.Droid
                     double.IsNaN(g.RecordedMeters) ? 0 : g.RecordedMeters);
             }
             else _recordInfo.Text = "";
+            if (_editor != null) RenderEditor();
         }
 
         // ---------------------------------------------------------------- simulator
@@ -942,6 +1064,8 @@ namespace AgOpenGPS.Droid
             var frame = new FrameLayout(this);
             _view = new GuidanceView(this);
             _view.MarkerTapped += EditMarker;
+            _view.EditorChanged += RenderEditor;
+            _view.EditorRefused += () => Toast_(Tr.T("A boundary needs at least 3 corners"));
             frame.AddView(_view);
             var overlay = new LinearLayout(this) { Orientation = Orientation.Vertical };
             overlay.SetGravity(GravityFlags.CenterHorizontal);
@@ -1102,6 +1226,22 @@ namespace AgOpenGPS.Droid
             panel.AddView(_cornerRow);
             _cancelBoundary = Ui.Button(this, Tr.T("Cancel boundary"), () => AppState.Guidance.CancelBoundary(), 44);
             panel.AddView(_cancelBoundary);
+            _editBoundary = Ui.Button(this, Tr.T("Edit boundary on the map"), StartEditBoundary, 48);
+            panel.AddView(_editBoundary);
+            // While a boundary is drawn or edited on the map.
+            _editRow = new LinearLayout(this) { Orientation = Orientation.Vertical };
+            _editSave = Ui.Button(this, Tr.T("Save boundary"), SaveEditor, 56);
+            _editSave.SetBackgroundColor(Color.ParseColor("#2E7D32"));
+            _editSave.SetTextColor(Color.White);
+            _editRow.AddView(_editSave);
+            _editUndo = Ui.Button(this, Tr.T("Undo last change"), () =>
+            {
+                if (_editor != null && _editor.Undo()) { _view.Invalidate(); RenderEditor(); }
+            }, 56);
+            _editRow.AddView(_editUndo);
+            _editRow.AddView(Ui.Button(this, Tr.T("Cancel"), CancelEditor, 44));
+            _editRow.Visibility = ViewStates.Gone;
+            panel.AddView(_editRow);
 
             // --- Lines: recording a new A-B line, choosing a saved one.
             panel = Page(PanelTab.Lines, Tr.T("Lines"));
