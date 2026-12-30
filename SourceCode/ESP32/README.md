@@ -126,6 +126,10 @@ that angle and reports the angle it measures. The messages are AgOpenGPS PGN 254
 
 ## Wiring
 
+![Wiring of the steer module](../../docs/autosteer-wiring.svg)
+
+Croatian version: [docs/autosteer-wiring.hr.svg](../../docs/autosteer-wiring.hr.svg).
+
 | From | To ESP32 |
 |---|---|
 | Receiver TX1 / RX1 | GPIO16 / GPIO17 (as for the bridge) |

@@ -70,19 +70,52 @@ On the **Drive** tab, the button under *Implement* shows the one in use (e.g. **
 
 ## AutoSteer
 
-AutoSteer is **hidden until unlocked**: **Settings → General → Extra features → Unlock with a code...**. Until then it is switched off everywhere. **Lock AutoSteer again** hides it again (its settings are kept).
+With AutoSteer the tractor steers itself along the line: the tablet works out how far to turn the wheels, and an **ESP32 steer module** turns the steering wheel with a motor. Without the module everything else works as before.
 
-With an **ESP32 steer module** (a motor on the steering wheel and a wheel angle sensor, firmware `AgOpenGPS_Steer`) the tablet steers along the line. Pair **AgOpenGPS-Steer** and pick it as the receiver: the same ESP32 also passes the position and the corrections.
+AutoSteer is **hidden until unlocked**: **Settings → General → Extra features → Unlock with a code...**. Until then it is switched off everywhere and the tablet sends no steering messages. **Lock AutoSteer again** hides it again (its settings are kept).
 
-1. **Settings → AutoSteer**: tick *A steer module is fitted*. Connect; the live line shows the wheel angle from the module.
-2. Put the wheels straight and press **Wheels are straight now: set sensor zero**. Turn full left and right and check the angle sign: right must be positive, else tick *Invert the wheel angle sensor*.
-3. On the driving screen press **AutoSteer: OFF** near the line. It turns blue (**AutoSteer: ON**) with a short beep.
+### What you need
 
-AutoSteer switches itself off, with a long tone and a message, when: you turn the steering wheel (or the steer switch goes off), the connection or the steer module is lost, RTK Fix is lost for more than 3 s, you are too far from the line, too fast, or too slow for 10 s. Press the button again to switch it off yourself.
+- A **classic ESP32** board (ESP32-WROOM-32 / DevKit; not S2, S3, C3 or C6).
+- A **steering wheel motor** (12 V, with gear and wheel adapter) and a **motor driver**: Cytron MD10C or MD13S (or IBT-2).
+- A **wheel angle sensor**: a potentiometer on the front axle, linked to a steering knuckle, and an **ADS1115** board to read it.
+- A **12 V → 5 V converter** (at least 1 A), fuses (2 A for the electronics, 15 A for the motor), wires.
+- Strongly recommended: a **steer switch** in reach, and an **encoder** or **current sensor** so the module notices you taking the wheel.
 
-- **Proportional gain**: more = the motor reacts harder. If the wheel shakes, lower it; if it is lazy, raise it.
-- **Minimum PWM**: just enough that the motor moves at all. **Maximum PWM**: limits the motor speed.
-- Always keep your hands near the wheel and watch the field ahead.
+### Wiring
+
+![How the parts connect to the ESP32 (the same drawing is on GitHub: docs/autosteer-wiring.svg)](autosteer-wiring.en.png)
+
+- All grounds together; the motor current only through the driver, never through the ESP32.
+- Receiver TX to GPIO16, receiver RX to GPIO17 (UART1 or UART2 of the receiver, as set up in u-center).
+- Sensor wires away from the motor wires.
+
+### The ESP32 firmware
+
+1. On a computer, install the **Arduino IDE**, then in *Boards Manager* **esp32 by Espressif** (version 2.0.x or 3.x).
+2. Open `SourceCode/ESP32/AgOpenGPS_Steer/AgOpenGPS_Steer.ino` from GitHub, board **ESP32 Dev Module**, and **Upload**.
+3. It replaces the plain Bluetooth bridge: the same ESP32 passes position and corrections, and steers.
+
+### First start (tractor standing, engine running)
+
+1. Pair **AgOpenGPS-Steer** in Android's Bluetooth settings and choose it in **Settings → Receiver**.
+2. Unlock AutoSteer, then **Settings → AutoSteer**: tick *A steer module is fitted (show the AutoSteer button)*. Connect: the live line shows the wheel angle.
+3. Wheels straight: **Wheels are straight now: set sensor zero**.
+4. Turn the wheels right by hand: the angle must go **positive**, else tick *Invert the wheel angle sensor*.
+5. At full lock compare the shown angle with the real one; change **Sensor counts per degree** until they match (more counts = smaller angle).
+6. Set **Steer switch on the module** and **Hand on the wheel** to what you fitted.
+
+### First drive
+
+1. Field open, line chosen, RTK Fix, walking speed, hands near the wheel.
+2. Press **AutoSteer: OFF** near the line: it turns blue (**AutoSteer: ON**) with a short beep.
+3. If the wheel turns the wrong way (away from the line), switch off and tick *Invert the motor direction*.
+4. Tune: **Minimum PWM** just enough that the motor moves at all, **Proportional gain** up until the wheel follows briskly without shaking, **Maximum PWM** to limit how fast it turns.
+5. Try it first with the **simulator** (Settings → Simulator) to see how the buttons and messages behave.
+
+AutoSteer switches itself off, with a long tone and a message, when: you turn the steering wheel (or the steer switch goes off), the connection or the steer module is lost, RTK Fix is lost for more than 3 s, you are too far from the line, too fast, too slow for 10 s, outside the field, or close to an obstacle. Press the button again to switch it off yourself.
+
+- Always stay in the seat with your hands near the wheel and watch the field ahead.
 
 ### Turning at the headland
 

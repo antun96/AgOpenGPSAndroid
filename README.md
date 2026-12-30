@@ -18,19 +18,18 @@ Not tested on a tractor yet.
 
 ## Branches
 
-| Branch | What it is |
-|---|---|
-| `develop` | **Navigation only**: guidance, fields, headland, worked area, map. No steering hardware needed. |
-| `v2-autosteer` | **Navigation and AutoSteer**: everything in `develop`, plus steering with an ESP32 steer module (motor on the steering wheel) and automatic turns at the headland. |
-
-Changes to navigation go into both branches.
+`develop` is the app: guidance, fields, headland, worked area, map, records, and **AutoSteer**.
+AutoSteer (steering with an ESP32 steer module: a motor on the steering wheel, automatic turns at
+the headland) stays hidden and switched off until it is unlocked with a code in Settings, so
+without steering hardware the app is a plain guidance app. The old `v2-autosteer` branch is merged
+into `develop`.
 
 ## Contents
 
 | Folder | What it is |
 |---|---|
 | [`SourceCode/Android/`](SourceCode/Android/README.md) | The Android app, its platform-neutral core library and tests. **Start here.** |
-| [`SourceCode/ESP32/`](SourceCode/ESP32/README.md) | Bluetooth bridge firmware for an ESP32 in the tractor (low-cost alternative to the Pi). |
+| [`SourceCode/ESP32/`](SourceCode/ESP32/README.md) | ESP32 firmware for the tractor: the Bluetooth bridge, and the AutoSteer steer module ([wiring diagram](docs/autosteer-wiring.svg)). |
 | [`SourceCode/Android/pi/`](SourceCode/Android/pi/README.md) | Bluetooth bridge for a Raspberry Pi next to the receiver. |
 | `SourceCode/AgLibrary.Ntrip/` | The NTRIP client from AgIO, used by the app. |
 

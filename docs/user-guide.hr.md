@@ -70,19 +70,52 @@ Na kartici **Vožnja** gumb ispod *Priključak* pokazuje onaj u uporabi (npr. **
 
 ## AutoSteer
 
-AutoSteer je **skriven dok se ne otključa**: **Postavke → Općenito → Dodatne mogućnosti → Otključaj kodom...**. Do tada je posvuda isključen. **Ponovno zaključaj AutoSteer** ga opet skriva (postavke ostaju).
+Uz AutoSteer traktor sam upravlja po liniji: tablet izračuna koliko okrenuti kotače, a **ESP32 modul upravljanja** okreće volan motorom. Bez modula sve ostalo radi kao i prije.
 
-S **ESP32 modulom upravljanja** (motor na volanu i senzor kuta kotača, firmware `AgOpenGPS_Steer`) tablet sam upravlja po liniji. Uparite **AgOpenGPS-Steer** i odaberite ga kao prijemnik: isti ESP32 prenosi i poziciju i korekcije.
+AutoSteer je **skriven dok se ne otključa**: **Postavke → Općenito → Dodatne mogućnosti → Otključaj kodom...**. Do tada je posvuda isključen i tablet ne šalje poruke upravljanja. **Ponovno zaključaj AutoSteer** ga opet skriva (postavke ostaju).
 
-1. **Postavke → AutoSteer**: označite *Ugrađen je modul upravljanja*. Spojite se; redak ispod pokazuje kut kotača iz modula.
-2. Postavite kotače ravno i pritisnite **Kotači su sada ravno: postavi nulu senzora**. Okrenite do kraja lijevo i desno i provjerite predznak: desno mora biti pozitivno, inače označite *Obrni senzor kuta kotača*.
-3. Na zaslonu za vožnju blizu linije pritisnite **AutoSteer: ISKLJ.** Gumb postaje plav (**AutoSteer: UKLJ.**) uz kratki zvuk.
+### Što vam treba
 
-AutoSteer se sam isključuje, uz dugi ton i poruku, kad: okrenete volan (ili se isključi prekidač upravljanja), se izgubi veza ili modul upravljanja, RTK Fix nestane dulje od 3 s, ste predaleko od linije, prebrzo vozite ili 10 s presporo. Ponovnim pritiskom gumba sami ga isključujete.
+- **Klasična ESP32** pločica (ESP32-WROOM-32 / DevKit; ne S2, S3, C3 ni C6).
+- **Motor volana** (12 V, s reduktorom i nosačem za volan) i **upravljač motora**: Cytron MD10C ili MD13S (ili IBT-2).
+- **Senzor kuta kotača**: potenciometar na prednjoj osovini, povezan s rukavcem kotača, i pločica **ADS1115** za očitanje.
+- **Pretvarač 12 V → 5 V** (barem 1 A), osigurači (2 A za elektroniku, 15 A za motor), žice.
+- Preporučeno: **prekidač upravljanja** nadohvat ruke te **enkoder** ili **senzor struje**, da modul primijeti kad preuzmete volan.
 
-- **Proporcionalno pojačanje**: više = motor jače reagira. Ako volan drhti, smanjite; ako je trom, povećajte.
-- **Najmanji PWM**: tek toliko da se motor uopće pokrene. **Najveći PWM**: ograničava brzinu motora.
-- Uvijek držite ruke blizu volana i pratite što je ispred.
+### Spajanje
+
+![Kako se dijelovi spajaju na ESP32 (isti crtež je na GitHubu: docs/autosteer-wiring.hr.svg)](autosteer-wiring.hr.png)
+
+- Sve mase zajedno; struja motora samo kroz upravljač, nikad kroz ESP32.
+- TX prijemnika na GPIO16, RX prijemnika na GPIO17 (UART1 ili UART2 prijemnika, kako je postavljeno u u-centeru).
+- Žice senzora dalje od žica motora.
+
+### Firmware za ESP32
+
+1. Na računalu instalirajte **Arduino IDE**, zatim u *Boards Manageru* **esp32 by Espressif** (inačica 2.0.x ili 3.x).
+2. Otvorite `SourceCode/ESP32/AgOpenGPS_Steer/AgOpenGPS_Steer.ino` s GitHuba, pločica **ESP32 Dev Module**, i **Upload**.
+3. Zamjenjuje običan Bluetooth most: isti ESP32 prenosi poziciju i korekcije te upravlja.
+
+### Prvo pokretanje (traktor stoji, motor radi)
+
+1. Uparite **AgOpenGPS-Steer** u Bluetooth postavkama Androida i odaberite ga u **Postavke → Prijemnik**.
+2. Otključajte AutoSteer, zatim **Postavke → AutoSteer**: označite *Ugrađen je modul upravljanja (prikaži gumb AutoSteer)*. Spojite se: redak ispod pokazuje kut kotača.
+3. Kotači ravno: **Kotači su sada ravno: postavi nulu senzora**.
+4. Okrenite kotače rukom udesno: kut mora rasti u **plus**, inače označite *Obrni senzor kuta kotača*.
+5. Na punom zakretu usporedite prikazani kut sa stvarnim; mijenjajte **Impulsa senzora po stupnju** dok se ne poklope (više impulsa = manji kut).
+6. Postavite **Prekidač upravljanja na modulu** i **Ruka na volanu** prema onome što ste ugradili.
+
+### Prva vožnja
+
+1. Parcela otvorena, linija odabrana, RTK Fix, brzina hoda, ruke blizu volana.
+2. Blizu linije pritisnite **AutoSteer: ISKLJ.**: gumb postaje plav (**AutoSteer: UKLJ.**) uz kratki zvuk.
+3. Ako se volan okreće krivo (od linije), isključite i označite *Obrni smjer motora*.
+4. Podešavanje: **Najmanji PWM** taman toliko da se motor pokrene, **Proporcionalno pojačanje** povećavajte dok volan ne prati brzo bez trešnje, **Najveći PWM** ograničava brzinu okretanja.
+5. Najprije isprobajte sa **simulatorom** (Postavke → Simulator), da vidite kako se ponašaju gumbi i poruke.
+
+AutoSteer se sam isključuje, uz dugi ton i poruku, kad: okrenete volan (ili se isključi prekidač upravljanja), izgubi se veza ili modul upravljanja, RTK Fix nestane na više od 3 s, previše ste daleko od linije, prebrzo, presporo 10 s, izvan parcele ili blizu prepreke. Ponovni dodir gumba ga isključuje.
+
+- Uvijek ostanite na sjedalu s rukama blizu volana i pratite parcelu ispred sebe.
 
 ### Okretanje na uvrtinama
 
