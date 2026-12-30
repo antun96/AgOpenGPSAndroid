@@ -6,10 +6,10 @@
     <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
     <RootNamespace>AgOpenGPS.Droid</RootNamespace>
-    <ApplicationId>org.agopengps.android</ApplicationId>
-    <ApplicationTitle>AgOpenGPS</ApplicationTitle>
-    <ApplicationVersion>23</ApplicationVersion>
-    <ApplicationDisplayVersion>0.15.3</ApplicationDisplayVersion>
+    <ApplicationId>hr.centriranje.app</ApplicationId>
+    <ApplicationTitle>Centriranje</ApplicationTitle>
+    <ApplicationVersion>59</ApplicationVersion>
+    <ApplicationDisplayVersion>0.18.0</ApplicationDisplayVersion>
     <!-- One APK for ARM tablets (most) and x86_64 (Chromebooks, emulators). -->
     <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
@@ -23,6 +23,18 @@
   <ItemGroup>
     <AndroidAsset Include="..\..\..\docs\user-guide.en.md" Link="Assets\user-guide.en.md" />
     <AndroidAsset Include="..\..\..\docs\user-guide.hr.md" Link="Assets\user-guide.hr.md" />
+    <AndroidAsset Include="..\..\..\docs\help-images\*.png" Link="Assets\help-images\%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\..\..\LICENSE" Link="Assets\LICENSE.txt" />
   </ItemGroup>
 
+  <!-- Release builds are signed with the app's own key when signing/ is present (never committed:
+       the repository is public). The same key every time, so updates install over the old app.
+       Without it the build falls back to the machine's debug key. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And Exists('$(MSBuildThisFileDirectory)signing\centriranje.keystore')">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(MSBuildThisFileDirectory)signing\centriranje.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>centriranje</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>file:$(MSBuildThisFileDirectory)signing\password.txt</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>file:$(MSBuildThisFileDirectory)signing\password.txt</AndroidSigningKeyPass>
+  </PropertyGroup>
 </Project>

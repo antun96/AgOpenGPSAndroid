@@ -2,7 +2,8 @@
 
 ## Quick Start
 
-Android tablet port of AgOpenGPS (GPS guidance for agriculture), C# on .NET 10 (`net10.0-android`).
+**Centriranje**: Android tablet port of AgOpenGPS (GPS guidance for agriculture), C# on .NET 10 (`net10.0-android`).
+Package `hr.centriranje.app`. Keep "AgOpenGPS" only where it names the protocol, modules or upstream project.
 The Windows WinForms app was removed from this repository; it is in git history and upstream at
 agopengps-official/AgOpenGPS.
 
@@ -42,6 +43,9 @@ stay English there and are translated where they are shown.
 `docs/user-guide.en.md` and `docs/user-guide.hr.md` are the short user guide, shown in the app's
 Help screen (packed into the APK, converted by `HelpText`). When a feature changes what the user
 sees or does, update both guides. Keep to headings, `-` bullets, `1.` steps, **bold** and *italic*.
+Each `## ` heading is a chapter in the Help screen's side menu. Pictures go on their own line as
+`![caption](name.en.png)` / `name.hr.png`, files in `docs/help-images/` (packed into the APK); keep
+them small (about 1000 px wide, PNG) and draw them in the app's own colours.
 
 ## User Preferences
 

@@ -44,6 +44,6 @@ jobs:
     - name: Upload APK
       uses: actions/upload-artifact@v4
       with:
-        name: AgOpenGPS-Android
+        name: Centriranje-Android
         path: SourceCode/Android/AgOpenGPS.Android/bin/Release/net10.0-android/publish/*-Signed.apk
         if-no-files-found: error

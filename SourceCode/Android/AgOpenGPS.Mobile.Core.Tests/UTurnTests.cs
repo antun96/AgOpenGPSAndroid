@@ -195,5 +195,82 @@ namespace AgOpenGPS.Mobile.Core.Tests
             Assert.That(c.LastOffReason, Is.EqualTo(SteerOffReason.TurnDoesNotFit));
             Assert.That(Plane.ToLocal(sim.Latitude, sim.Longitude).Northing, Is.LessThan(196), "stopped at the headland line");
         }
+
+        private static List<TrackPoint> Box(double n0, double e0, double n1, double e1)
+        {
+            var list = new List<TrackPoint>();
+            foreach (var (n, e) in new[] { (n0, e0), (n0, e1), (n1, e1), (n1, e0) })
+            {
+                Plane.ToWgs84(new GeoPoint(n, e), out double lat, out double lon);
+                list.Add(new TrackPoint(lat, lon));
+            }
+            return list;
+        }
+
+        [Test]
+        public void AnObstacleOnThePass_SwitchesAutoSteerOffBeforeIt()
+        {
+            var g = new GuidanceEngine { PassWidth = 6, ToolWidth = 6, HeadlandWidth = 10 };
+            Field f = Rectangle(200, 120);
+            f.Holes.Add(Box(100, 30, 110, 37)); // a pole area right on the pass at 33 m east
+            g.SetActiveField(f);
+            g.SetActiveLine(Line(g, 33));
+
+            Plane.ToWgs84(new GeoPoint(60, 33), out double lat, out double lon);
+            var sim = new GnssSimulator(lat, lon, 0) { SpeedKmh = 8 };
+            var c = new SteerController();
+            SteerFeedback fb = SteerPgn.ParseFeedback(SteerPgn.BuildFeedback(0, false, false, 0), DateTime.UtcNow);
+            for (int k = 0; k < 400 && c.LastOffReason == SteerOffReason.None; k++)
+            {
+                g.OnFix(Fix(sim));
+                fb.ReceivedUtc = DateTime.UtcNow;
+                SteerInputs i = SteerInputs.From(g.GetSnapshot(), true, fb, DateTime.UtcNow);
+                if (k == 0) Assert.That(c.TryEngage(i), Is.EqualTo(SteerOffReason.None));
+                c.Update(i);
+                sim.Step(0.1);
+            }
+            Assert.That(c.LastOffReason, Is.EqualTo(SteerOffReason.Obstacle));
+            Assert.That(Plane.ToLocal(sim.Latitude, sim.Longitude).Northing, Is.LessThan(95), "let go before the obstacle");
+        }
+
+        [Test]
+        public void TheTurnUsesTheFieldsOwnHeadlandLine_EvenWithoutAWidth()
+        {
+            // No headland width in Settings, but a line set by hand: 20 m at the north end only.
+            var g = new GuidanceEngine { PassWidth = 6, ToolWidth = 6, HeadlandWidth = 0 };
+            Field f = Rectangle(200, 120);
+            f.Headland = Box(0.05, 0.05, 180, 119.95);
+            g.SetActiveField(f);
+            g.SetActiveLine(Line(g, 33));
+            g.UTurnRadius = 5;
+            g.UTurnRight = true;
+            g.UTurnEnabled = true;
+
+            Plane.ToWgs84(new GeoPoint(120, 33), out double lat, out double lon);
+            var sim = new GnssSimulator(lat, lon, 0) { SpeedKmh = 8, Wheelbase = 2.5 };
+            var c = new SteerController();
+            c.Settings.Wheelbase = 2.5;
+            SteerFeedback fb = null;
+            bool sawTurn = false;
+            double maxNorth = 0;
+            for (int k = 0; k < 900; k++)
+            {
+                g.OnFix(Fix(sim));
+                GuidanceSnapshot s = g.GetSnapshot();
+                SteerInputs i = SteerInputs.From(s, true, fb, DateTime.UtcNow);
+                if (k == 1) Assert.That(c.TryEngage(i), Is.EqualTo(SteerOffReason.None));
+                SteerCommand cmd = c.Update(i);
+                sawTurn |= s.UTurnActive;
+                sim.SteerModule.Receive(cmd.Frame, DateTime.UtcNow);
+                sim.Step(0.1);
+                fb = SteerPgn.ParseFeedback(sim.SteerModule.Feedback(sim.WheelAngle), DateTime.UtcNow);
+                GeoPoint v = Plane.ToLocal(sim.Latitude, sim.Longitude);
+                maxNorth = Math.Max(maxNorth, v.Northing);
+                if (sawTurn && !s.UTurnActive && v.Northing < 150) break;
+            }
+            Assert.That(sawTurn, Is.True, "turned at the hand-set headland line");
+            Assert.That(maxNorth, Is.GreaterThan(175).And.LessThan(199), "turned beyond the line, inside the field");
+            Assert.That(LocalPlane.AngleDiff(sim.Heading, 180), Is.EqualTo(0).Within(5), "driving back");
+        }
     }
 }

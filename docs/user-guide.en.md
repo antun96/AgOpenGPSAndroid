@@ -1,4 +1,14 @@
-# AgOpenGPS for Android – User guide
+# Centriranje – User guide
+
+Centriranje is GPS guidance for tractors on an Android tablet. It works with AgOpenGPS modules, bridges and AgIO.
+
+### Moving from the old app
+
+Up to version 0.14 the app was called *AgOpenGPS*. Centriranje installs as a new app next to it, so your data has to be moved once:
+
+1. In the old app: **☰ Menu → Records → Data**, make a backup.
+2. In Centriranje: **☰ Menu → Records → Data**, restore that backup.
+3. Check your fields and lines, then uninstall the old app.
 
 ## What you need
 
@@ -9,11 +19,11 @@
 
 ## First setup
 
-1. Pair the ESP32 or Pi in Android's Bluetooth settings (**Settings → Pair...** opens them).
-2. Open **Settings**:
-   - **Language**: System, English or Hrvatski. **Colours**: *Night* (dark) or *Day* (light, for bright sun).
+1. Pair the ESP32 or Pi in Android's Bluetooth settings (**Settings → Receiver → Pair...** opens them).
+2. Open **☰ Menu → Settings**. The sections are listed on the left; tap one to see it:
+   - **Language**: System, English or Hrvatski. **Colours**: *Night* (dark), *Day* (light, for bright sun) or *Automatic* (day colours from a little before sunrise to a little after sunset, at the tractor's position).
    - **Receiver**: pick the paired device. *Connect automatically* connects at every start.
-   - **Implement**: the full **implement width** and the **overlap**. Passes are width minus overlap apart.
+   - **Implement**: save each implement once (see *Implements* below).
    - **Vehicle**: where the antenna sits, measured from the middle of the rear axle (left and behind are negative). Leave 0 if unsure.
    - **NTRIP**: caster host, port, mountpoint, user and password, and tick *Send NTRIP corrections*.
 3. Go **Back** and press **Connect**.
@@ -23,11 +33,44 @@
 - **Badge** (top left): **RTK Fix** green = centimetre accuracy, **RTK Float** orange = about 30 cm, **GPS** = 1–2 m.
 - **Lightbar** (top): the lit segments show which way and how much to steer. Only the centre lit = on course.
 - **◀ 12 cm**: you are 12 cm right of the line, steer left. Green under 5 cm, yellow under 15 cm, red above.
-- **Map**: pinch or **+ / −** to zoom, drag to look around. **Follow** returns to the tractor, **Field** shows the whole field.
+- **Map**: pinch or **+ / −** to zoom (the spot between your fingers stays under them), drag to look around; a quick flick lets the map glide on. **Field** shows the whole field. After you moved the map, an orange **Follow** button appears: it returns to the tractor.
 - **3D**: tilts the map so you see far ahead (press again for more, then **2D** for flat). Or slide two fingers up or down.
 - **Compass** (round button, red needle = north): tap for north up, tap again to turn with the tractor. Twisting two fingers turns the map by hand.
+- Right panel, tab **Drive**: **Work**, the statistics, **Nudge**, **Jobs...**, and which field and line are in use.
+- Tab **Field**: choose the field, record its boundary (**Corner** and **Undo** in corner mode), draw or edit it on the map.
+- Tab **Lines**: **Straight** or **Curve**, **A** and **B**, and the saved **Lines...**.
+- Recording a boundary or a line opens its tab by itself; when it is done, you are back on **Drive**.
+- **☰ Menu** (top right): **Records**, **Settings**, **Help** and **About** (version, the free licence, credits).
+- **Leaving the app**: with **Home** the connection keeps running in the background (with a notification). Swiping the app away from the recent apps, or **Disconnect**, ends it.
+
+## What the map shows
+
+The **Legend** button (in the map buttons on the right) opens a small card at the bottom left with what is on the map right now; **✕** or the button again closes it. All symbols:
+
+![What the lines and colours on the map mean (night colours; by day they are darker)](map-lines.en.png)
+
+- **Green line**: the field boundary.
+- **Orange dashed line**: the headland line. Between it and the boundary is the headland, where you turn. It also runs round obstacles.
+- **Purple area**: an obstacle (pond, trees, pole), with its own orange dashed headland ring.
+- **Blue line with A and B**: the line you recorded (pass 0).
+- **Thick yellow line**: the pass you are driving now; the lightbar and the number at the top guide you onto it.
+- **Thin grey lines**: the other passes, one implement width apart.
+- **Two thin orange lines**: a tramline, the sprayer's wheel tracks.
+- **Green area**: worked ground. **Red**: worked twice (overlap).
+- **White arrow**: the tractor (**Settings → Vehicle → Vehicle picture** offers others: a tractor from above, a tractor with its implement at true width, a navigation chevron, a dot, a classic small red tractor). The **white dot** ahead of it is where the lightbar steers you.
+- **Round pins with a letter**: field markers (stone, wet spot, pole...). Tap one to see or change it.
+- While recording: the boundary being driven is **light blue** (corners as light blue dots); a line being driven is **red-orange** from A.
+- While editing a boundary on the map: **yellow** corners to drag and **+** in the middle of each edge.
+
+## Implements
+
+Save every implement once, with its name, full **width**, **overlap** (passes are width minus overlap apart), where it works behind and beside the tractor, and if you like its own **headland width** and **usual work** (e.g. *Sowing*). **Settings → Implement** lists them: tap one to edit it, **Use** to put it on the tractor, **+ New implement** to add one.
+
+On the **Drive** tab, the button under *Implement* shows the one in use (e.g. **Planter 6 rows · 4.50 m ▾**). Tap it to switch to another. If Work is on, the app asks first. Each job records the implement, and a new job starts with the implement's usual work.
 
 ## AutoSteer
+
+AutoSteer is **hidden until unlocked**: **Settings → General → Extra features → Unlock with a code...**. Until then it is switched off everywhere. **Lock AutoSteer again** hides it again (its settings are kept).
 
 With an **ESP32 steer module** (a motor on the steering wheel and a wheel angle sensor, firmware `AgOpenGPS_Steer`) the tablet steers along the line. Pair **AgOpenGPS-Steer** and pick it as the receiver: the same ESP32 also passes the position and the corrections.
 
@@ -51,10 +94,15 @@ With a field boundary and a headland (**Settings → Headland**), AutoSteer can 
 
 Slow down for the turn. If the turn would leave the field the line is red and AutoSteer stops at the headland line: make the headland wider, choose a later pass, or set the **turning radius** in **Settings → AutoSteer**. AutoSteer also stops outside the field boundary.
 
+- The turn follows the field's own headland line too (**Headland...** per side or edited on the map), also with no width in Settings.
+- **Obstacles**: AutoSteer lets go when the tractor comes close to an obstacle (within its headland ring, at least half the implement plus 2 m), with a message: steer round it by hand. A turn that would cross an obstacle counts as not fitting.
+- On a **Route** line there is no turn (there is no next pass).
+
 ## Fields
 
-- **Field: ...** (right panel) opens the list: **New field**, open, rename, delete.
-- **Import from file** reads field outlines (GeoJSON or KML). **Export** saves fields with their boundaries and lines to a file, as a backup or for another tablet.
+- **Field: ...** (on the **Field** tab) opens the list of fields: the open one on top, then the nearest first, each with a picture of it on the satellite map (with the satellite map on), its area, lines, crop and distance.
+- Tap a field to open it. Its **⋮** button: rename, edit the boundary on the map, clear the worked area, export, delete.
+- At the bottom: **+ New field**, **Import...** (GeoJSON, KML or ISOXML), **Export all...** (boundaries, obstacles and lines to a file, as a backup or for another tablet) and **Close field**.
 
 ### Recording the boundary
 
@@ -63,7 +111,43 @@ Press **Record boundary**, then choose:
 - **Drive along the edge**: drive round the field with the implement up and press **Finish boundary** within 30 m of the start.
 - **Corners (straight sides)**: drive to each corner and press **Corner** (**Undo** removes the last). After the last corner press **Finish boundary**. No need to drive back to the start.
 
-Then choose what follows the edge: the middle of the implement, or its left or right end.
+Then choose what follows the edge: the middle of the implement, or its left or right end. The implement's side offset from its settings is included, so with a side mower the edge follows the mower, not the tractor.
+
+### Drawing the boundary on the map
+
+Where the satellite map shows the field, you can draw the boundary without driving:
+
+1. Press **Record boundary** and choose **Draw on the map (tap the corners)**.
+2. Move and zoom the map to the field, then tap its corners one by one, round the field.
+3. Press **Finish boundary**. The last corner joins the first by itself.
+
+- **Undo last change** takes back the last corner or change; **Cancel** throws the drawing away.
+- The satellite picture can be off by 1–3 m: for an exact edge, drive it, or check the drawn edge in the field.
+
+### Editing a boundary on the map
+
+When a field's boundary differs from reality (a cadastre parcel, an imported file, a mistake), fix it instead of driving again: press **Edit boundary on the map**.
+
+- **Drag** a yellow corner to move it.
+- Tap a **+** in the middle of an edge to add a corner there.
+- **Hold** a corner still to delete it.
+- **Undo last change**, then **Save boundary**, or **Cancel** to keep the old one.
+- If the edges cross, the boundary can't be saved: move a corner until they don't.
+### ISOXML (ISOBUS terminals, farm software)
+
+- **Export**: choose **ISOXML (TASKDATA)**. You get a zip: unzip it and put the *TASKDATA* folder on the USB stick for the terminal. It holds the boundaries, obstacles, a headland set by hand and the guidance lines (AB, curve, pivot).
+- **Import**: pick *TASKDATA.XML*, or the TASKDATA folder packed as a zip (needed when the fields are in separate files). Fields come with their obstacles, headland and guidance lines.
+
+### Obstacles
+
+Ponds, groups of trees, poles: mark them as obstacles (inner boundaries). They are left out of the field's area and the work left to do, the edge warning counts their edge like the field edge, and the headland runs round them too.
+
+1. On the **Field** tab press **Obstacles...**.
+2. **+ Draw on the map**: tap the obstacle's corners, then **Save obstacle**. Or **+ Drive round it**: drive round it (or mark its corners) and press **Finish boundary**.
+3. Tap an obstacle in the list to edit it on the map; its **⋮** button deletes it.
+
+- An obstacle must lie inside the field boundary.
+- Imported GeoJSON and KML fields bring their holes (inner boundaries) as obstacles; exports keep them.
 
 ## Guidance lines
 
@@ -75,9 +159,30 @@ The line is saved in the open field. Passes lie one working width apart on both 
 
 **Nudge**: **◀ / ▶** move the line a few cm, **Snap** moves it to where the tractor is now, **Reset nudge** puts it back.
 
+### Other line types
+
+- **Pivot** (circles round a centre-pivot): choose **Pivot**, press **A**, drive at least 30 m along the pivot's wheel track, press **B**. The app fits the circle; the passes are rings round the centre.
+- **Route** (drive a recorded route again): choose **Route**, press **A**, drive the route with all its turns, press **B**. Only the route itself is guided, no parallel passes.
+- **Line along the boundary**: a line made from the open field's boundary, half a pass inside the edge, without driving it. Choose **one side** (e.g. *South side, 300 m*): the line follows that edge, curves included, and the passes run parallel to it. Or **Round and round**: a loop round the whole field, the passes go round inwards.
+- **Contour**: no line needed. Press **Contour: OFF** to switch it on, drive the first pass with Work on. When you turn round (or Work goes off at the headland), guidance follows that pass one width over, and so on with each new pass. Choosing a line switches contour off.
+
+### Tramlines
+
+For the sprayer, the seed drill leaves wheel tracks every few passes. Set them per line: **Lines...**, the line's **⋮**, **Tramlines...**.
+
+1. Type the **sprayer width**: the app works out *a tramline every ... passes* and the first one (half a sprayer width in from the field edge, when the line runs along the edge).
+2. Change the first pass if your line is somewhere else, then **Save**.
+
+- Tramline passes show the sprayer's two wheel tracks in orange; the wheel spacing is in **Settings → Tramlines**.
+- While you drive a tramline pass, the line info shows **TRAMLINE PASS**: switch the drill's tramline control on.
+
 ## Worked area
 
-Press **Work: ON** when the implement works and **Work: OFF** at the headland. The worked ground turns green on the map (overlap red). Below the button: **worked**, **left**, **% done** and **overlap** in hectares. It is saved per field.
+Press **Work: ON** when the implement works and **Work: OFF** at the headland. The worked ground turns green on the map (overlap red). Below the button: **worked**, **left**, **% done** and **overlap** in hectares. It is saved per field. With a boundary, it also shows **about how long** the rest will take, from the pace of the current job (or, in its first minutes, from the speed and width).
+
+## Field markers
+
+On the **Drive** tab press **📍 Mark a spot** and choose **Stone**, **Wet spot**, **Pole**, **Drain** or **Other**: the spot where the tractor is now is marked, as a round pin with a letter on the map. Tap a pin to change it, add a note (e.g. *big stone, keep 2 m away*) or delete it. Coming towards a marker, a sound plays and the screen says what it is and how far (about 15 m ahead). Markers belong to the field and are in the backup.
 
 ## Headland
 
@@ -85,21 +190,113 @@ Press **Work: ON** when the implement works and **Work: OFF** at the headland. T
 
 With *Work off in the headland, on again in the main part*, Work switches off when the implement enters the headland and on again when it is back in the main part (the button shows **Work: headland** meanwhile). This happens only after you switched Work on yourself; switching it off by hand stops the automatic.
 
+### How wide?
+
+The headland must be a **whole number of passes** wide (pass = implement width minus overlap), or a narrow strip is left over. Take enough passes to turn comfortably: usually **2 passes** with a short mounted implement, **3** with a long or trailed one. For a sprayer, one full sprayer width.
+
+![Example: 3 m seed drill, 3 passes = 9 m](headland-width.en.png)
+
+*Example:* a 3 m seed drill, and the tractor needs about 10 m to turn round. 2 passes (6 m) is too tight, 3 passes (**9 m**) is comfortable. Work the main part first, then drive the 3 headland rounds, round 1 next to the edge.
+
+### Headland per field
+
+On the **Field** tab, **Headland...** sets the headland for the open field:
+
+- **Width per side**: each side of the field (e.g. *North side, 210 m*) gets its own width: wide at the ends where you turn, narrow or 0 along the long sides.
+- **Edit the headland line on the map**: drag its corners to where the headland should end. A corner dragged near or past the field edge sticks to the edge (no headland at that spot); it can't go outside the field.
+- **Back to the same width all round** drops the field's own line and uses the width from Settings again.
+
+Obstacles keep a headland ring of the width from Settings. A field's own line is dropped when a new boundary no longer fits round it.
+
+### Example: headland only on the two narrow ends
+
+![A 300 × 90 m field: 9 m headland at the west and east ends, none along the long sides](headland-ends.en.png)
+
+A long field, 300 m east-west and 90 m north-south, worked with a 3 m drill. You drive east-west and turn at the two narrow ends.
+
+1. Record an A-B line along the long south side, so the passes run lengthwise.
+2. **Headland...** → **Width per side**. The list shows *North side, 300 m*, *East side, 90 m*, *South side, 300 m*, *West side, 90 m*.
+3. Type **9** for the two short sides (east and west), **0** for the two long sides (north and south). **Save**.
+4. The dashed line now crosses the field 9 m in from each end only. With *Work off in the headland*, Work switches off as you reach an end and on again after the turn.
+5. At the end, drive 3 rounds at each end to work the headland.
+
+If an end is crooked, it can show as two or three short sides: give each of them 9. Or use **Edit the headland line on the map**.
+
 ## Job log
 
-A job starts with **Work: ON** in a field and records the date, start and end, working time, hectares worked, distance and average speed. Changing the field or disconnecting ends it. **Jobs...** (under the statistics) lists the jobs: **Export...** saves them as **CSV** (Excel) or **PDF** (for printing), **End job** closes the current one, tap a job to delete it.
+A job starts with **Work: ON** in a field and records the date, start and end, working time, hectares worked, distance and average speed. Changing the field or disconnecting ends it. **Jobs...** (under the statistics) lists the jobs: **Export...** saves them as **CSV** (Excel), **PDF** (for printing, with a map of each job), the tracks as **KML** or **GeoJSON**, **JSON** (every detail, for other programs) or **ISOXML tasks** (each job as a finished task on its field, for farm software: times, products, and doses, area and note as comments). **End job** closes the current one.
+
+When a job starts, the app asks **what you are doing** (sowing, spraying...): tap one, **Other...** to type your own, or **Skip**. Tap a job in **Jobs...** to change the **work type**, write a **note** (seed, rate, weather, problems) or **Delete** it. Work type and note are in every export.
+
+While Work is on, the app also records the **track**: where you drove, with the start and end time of each stretch between pauses. **Export...** offers **PDF** with a map of each job (the field and the strip worked), **Track: KML** (opens in Google Earth) and **Track: GeoJSON** (QGIS and farm software). Deleting a job deletes its track.
+
+## Records
+
+**Records** (top bar) shows everything the app keeps:
+
+- **Fields**: every field with its area, crop, lines and last job. Tap one for a small map, the **crop** and **variety** of this season and your **notes** (soil, drainage, lease). **Open** takes you to it on the driving screen; **Export** and **Delete** are there too.
+- **Jobs**: all jobs, filtered by field, year and work type, with totals. Tap a job to see it on a map, edit it or export it. **Export** saves exactly the jobs shown.
+- **Season**: each field against each work type done that year, with hectares, % of the field and the last date. What is *not done* shows too.
+- **Spray & fertiliser**: the record of products applied, with totals per product. Add products in a job (**Edit...**): product, dose per hectare, unit and what it was against, plus the spray water. Area and total amount come from the job. **Export PDF** prints the record, **Export CSV** opens it in Excel.
+- **Lines**: all A-B lines by field. Tap one to use, rename or delete it.
+- **Data**: **Back up everything** and **Restore...**, and how much storage each part uses.
+
+## Planter monitor
+
+With a **SeedControl** planter monitor on the planter, the driving screen shows **one light per row**, at the bottom of the map. The planter connects over Bluetooth LE, next to the receiver; both work at the same time.
+
+1. **Settings → Planter monitor**: tick *Show the planter rows*, then press **Find planter...** and tap your planter (e.g. *SeedControl-1A2B*). Android asks for the Bluetooth (nearby devices) permission the first time.
+2. The planter is remembered and connected again by itself, also after it was switched off.
+
+The lights, one per row, numbered from the left as seen from the seat, driving forward: row 1 is the left row, as on the planter monitor.
+
+- **Green**: the row sows well.
+- **Yellow**: a warning. The row still sows, but not well: check it at the next headland.
+- **Red**: an alarm. The row is not sowing properly: stop and check it.
+- **Grey with a number**: the planter is not working (raised or standing), nothing to check.
+- **Grey with a dash** and *no connection*: no message from the planter for 3 s. This never means "all OK": check that the planter monitor is on and within Bluetooth range.
+
+Under a yellow or red light the reason:
+
+- *no seed*: the sensor sees no seeds although the planter moves. Usually the hopper is empty or the seed disc does not turn.
+- *blocked*: the sensor is covered: a blocked seed tube, or dirt or dust on the sensor.
+- *misses*: too many gaps in the row (empty places where a seed should be). Check the seed disc, the vacuum (if the planter has one) and the speed.
+- *doubles*: too many double seeds (two seeds in one place). Check the seed disc and the setting that removes extra seeds.
+
+The caption above the lights says what is connected: *Planter* or *Seed drill* (then each light is a section), *Planter: simulation* when the planter runs its own test (no real sowing, no alarm sound), or *Planter: no connection*.
+
+When a row turns red while sowing, a short sound plays and the screen says which row. Switch it off in **Settings → Sound alerts**. A seed drill with sections shows one light per section the same way.
 
 ## Sound alerts
 
 **Settings → Sound alerts**: field edge ahead, left the field, RTK Fix lost and back, corrections stopped, connection lost, off the line. Each sounds once per event, also with the tablet on silent. **Test sound** checks the volume.
 
+### Steering by ear
+
+**Settings → Sound alerts → Guidance beeps**: short beeps that come faster the further you are off the line, so you can watch the field instead of the screen.
+
+- **High tone**: steer right. **Low tone**: steer left.
+- Quiet within the set distance of the line (e.g. 10 cm), and when far off (changing passes, turning).
+- Only with RTK Fix and when moving. Loudness is the tablet's media volume.
+
 ## Satellite map
 
-**Settings → Satellite map**. Map squares are downloaded once and kept on the tablet. **Download map for the open field** fetches the whole field in advance (best over Wi-Fi), so the map also works without internet.
+**Settings → Map**. Map squares are downloaded once and kept on the tablet. **Download map for the open field** fetches the whole field in advance (best over Wi-Fi), so the map also works without internet.
 
 ## Backup
 
-**Settings → Backup → Save backup** writes one file with all settings and all fields (boundaries and lines). **Restore backup** on this or another tablet sets everything up again. The file contains the NTRIP password: keep it private.
+**Settings → Backup → Save backup** (or **Records → Data → Back up everything**) writes one file with everything: settings, fields, lines, jobs with products and notes, tracks and worked areas. **Restore** on another tablet replaces everything there with it, so jobs stay linked to their fields. Older backup files (settings and fields) still work. The file contains the NTRIP password: keep it private.
+
+### Automatic backup
+
+**Settings → Backup → Automatic backup**: the app saves a backup by itself every day and after each job.
+
+1. Switch it on and choose a folder on the tablet (e.g. create *Documents/Centriranje*).
+2. The first backup is made at once; below it says when the last one was.
+
+- The folder is outside the app, so the backups stay even if the app is uninstalled.
+- The newest 10 automatic backups are kept; your own files in the folder are not touched.
+- To restore: **Restore** and pick the newest *Centriranje auto ...* file.
 
 ## Simulator
 

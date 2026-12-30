@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AgOpenGPS.Mobile.Core.Guidance
 {
@@ -67,6 +68,13 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public List<GeoPoint> Points;
     }
 
+    /// <summary>The wheel tracks of one tramline pass, on the draw plane.</summary>
+    public sealed class TramlineShape
+    {
+        public int Pass;
+        public List<GeoPoint> Left, Right;
+    }
+
     /// <summary>A snapshot for the UI.</summary>
     public sealed class GuidanceSnapshot
     {
@@ -126,6 +134,18 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public GeoPoint? LineA, LineB;
         /// <summary>Inner headland line (draw plane); empty without headland or boundary.</summary>
         public List<GeoPoint> HeadlandLine = new List<GeoPoint>();
+        /// <summary>Obstacles (inner boundaries) of the open field, on the draw plane.</summary>
+        public List<List<GeoPoint>> Holes = new List<List<GeoPoint>>();
+        /// <summary>The headland lines around the obstacles, on the draw plane.</summary>
+        public List<List<GeoPoint>> HoleHeadlands = new List<List<GeoPoint>>();
+        /// <summary>Tramline passes near the vehicle (wheel tracks), when the line has tramlines.</summary>
+        public List<TramlineShape> Tramlines = new List<TramlineShape>();
+        /// <summary>The pass being driven is a tramline pass.</summary>
+        public bool OnTramline;
+        /// <summary>Guidance comes from contour mode (the last pass driven), not from a line.</summary>
+        public bool ContourGuidance;
+        /// <summary>The vehicle is close to an obstacle (within its headland ring): AutoSteer lets go here.</summary>
+        public bool NearObstacle;
         /// <summary>Headland width in use, metres (0 = off).</summary>
         public double HeadlandWidth;
         /// <summary>The implement is in the headland strip; null without boundary or headland.</summary>
@@ -186,6 +206,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         private Field _field;
         private LocalPlane _fieldPlane;
         private List<GeoPoint> _fieldPoly;
+        private FieldShape _shape; // outer boundary minus obstacles, on _fieldPlane
 
         private CoverageMap _coverage;
         private bool _working;
@@ -208,6 +229,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         private int _uturnSkip;
         private UTurnPlan _uturn;
         private List<GeoPoint> _hlInner, _hlBoundary; // headland line and boundary on the line's plane
+        private List<List<GeoPoint>> _hlHoles = new List<List<GeoPoint>>(); // obstacles on the line's plane
         private object _hlKeyPoly, _hlKeyPlane;
         private double _hlKeyWidth = double.NaN;
         /// <summary>The turn is planned (and followed) once its start is this close.</summary>
@@ -238,6 +260,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 UpdateHeadland(tool);
                 PaintCoverage(tool);
                 UpdateUTurn();
+                RecordContour(guide);
                 fix = guide;
                 if (_boundaryRecording && _boundaryMode == BoundaryMode.Drive && fix.HasPosition && _boundary.Count < MaxCurvePoints)
                 {
@@ -250,7 +273,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                         _boundaryLast = p;
                     }
                 }
-                if (_recording && _recordKind == LineKind.Curve && fix.HasPosition && _recorded.Count < MaxCurvePoints)
+                if (_recording && _recordKind != LineKind.Straight && fix.HasPosition && _recorded.Count < MaxCurvePoints)
                 {
                     GeoPoint p = _recordPlane.ToLocal(fix.Latitude, fix.Longitude);
                     double step = p.DistanceTo(_lastRecorded);
@@ -310,8 +333,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         /// <summary>Plans the turn near the headland line, follows it, and ends it on the next pass. Under the lock.</summary>
         private void UpdateUTurn()
         {
-            if (!_uturnEnabled || _line == null || _plane == null || _fix == null || !_fix.HasPosition
-                || _fieldPoly == null || _fieldPoly.Count < 3 || _headlandWidth <= 0 || double.IsNaN(_heading.Heading))
+            if (!_uturnEnabled || _line == null || _line.SinglePass || _plane == null || _fix == null || !_fix.HasPosition
+                || _shape == null || !_shape.HasHeadland(_headlandWidth) || double.IsNaN(_heading.Heading))
             {
                 _uturn = null;
                 _uturnActive = false;
@@ -332,14 +355,13 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 return;
             }
 
-            if (!ReferenceEquals(_hlKeyPoly, _fieldPoly) || !ReferenceEquals(_hlKeyPlane, _plane) || _hlKeyWidth != _headlandWidth)
+            if (!ReferenceEquals(_hlKeyPoly, _shape) || !ReferenceEquals(_hlKeyPlane, _plane) || _hlKeyWidth != _headlandWidth)
             {
-                double signed = 0;
-                for (int i = 0, j = _fieldPoly.Count - 1; i < _fieldPoly.Count; j = i++)
-                    signed += _fieldPoly[j].Easting * _fieldPoly[i].Northing - _fieldPoly[i].Easting * _fieldPoly[j].Northing;
-                _hlInner = Geometry.Reproject(Geometry.OffsetClosed(_fieldPoly, signed > 0 ? -_headlandWidth : _headlandWidth), _fieldPlane, _plane);
+                // The field's headland line: its own (per side, or edited) or the width all round.
+                _hlInner = Geometry.Reproject(_shape.HeadlandLines(_headlandWidth)[0], _fieldPlane, _plane);
                 _hlBoundary = Geometry.Reproject(_fieldPoly, _fieldPlane, _plane);
-                _hlKeyPoly = _fieldPoly;
+                _hlHoles = _shape.Holes.Select(h => Geometry.Reproject(h, _fieldPlane, _plane)).ToList();
+                _hlKeyPoly = _shape;
                 _hlKeyPlane = _plane;
                 _hlKeyWidth = _headlandWidth;
             }
@@ -359,6 +381,9 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             else next.Reverse();
 
             UTurnPlan plan = UTurn.Plan(pass, next, _hlInner, _hlBoundary, v, _uturnRight, k * _passWidth, _uturnRadius);
+            // A turn that would cross an obstacle does not fit either.
+            if (plan != null && plan.Fits && _hlHoles.Any(h => plan.Path.Any(p => Geometry.Contains(h, p))))
+                plan.Fits = false;
             _uturn = plan != null && plan.DistanceToStart <= UTurnPlanMeters ? plan : null;
             _uturnActive = _uturn != null && _uturn.Fits;
         }
@@ -466,12 +491,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         {
             _toolInHeadland = null;
             _toolToHeadland = double.NaN;
-            if (_headlandWidth <= 0 || _fieldPoly == null || _fieldPoly.Count < 3 || tool == null || !tool.HasPosition) return;
+            if (_shape == null || !_shape.HasHeadland(_headlandWidth) || tool == null || !tool.HasPosition) return;
 
             GeoPoint p = _fieldPlane.ToLocal(tool.Latitude, tool.Longitude);
-            bool inside = Geometry.Contains(_fieldPoly, p);
-            double toEdge = Geometry.DistanceToEdge(_fieldPoly, p);
-            double toHeadland = inside ? toEdge - _headlandWidth : -(toEdge + _headlandWidth);
+            double toHeadland = _shape.ToHeadland(p, _headlandWidth);
             _toolToHeadland = toHeadland;
             _toolInHeadland = toHeadland < 0;
 
@@ -500,7 +523,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             lock (_lock)
             {
                 _coverage = map;
-                _coverage?.SetBoundary(_field?.Boundary);
+                _coverage?.SetBoundary(_field?.Boundary, _field?.Holes);
                 _prevCentre = _prevLeft = _prevRight = null;
             }
         }
@@ -511,7 +534,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             if (_coverage == null)
             {
                 _coverage = new CoverageMap(fix.Latitude, fix.Longitude);
-                _coverage.SetBoundary(_field?.Boundary);
+                _coverage.SetBoundary(_field?.Boundary, _field?.Holes);
             }
 
             GeoPoint c = _coverage.Plane.ToLocal(fix.Latitude, fix.Longitude);
@@ -530,6 +553,102 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             _prevCentre = c;
             _prevLeft = left;
             _prevRight = right;
+        }
+
+        private double _tramTrackWidth = 1.8;
+
+        // ---------------------------------------------------------------- contour
+
+        private bool _contour;
+        private LocalPlane _contourPlane;
+        private readonly List<GeoPoint> _contourNow = new List<GeoPoint>(); // the pass being driven, while Work is on
+        private List<GeoPoint> _contourRef = new List<GeoPoint>();          // the last finished pass: guidance follows it
+        private bool _contourWasWorking;
+
+        /// <summary>A finished pass needs at least this length to be followed.</summary>
+        public const double MinContourPassMeters = 20;
+
+        /// <summary>
+        /// Contour guidance (when no line is in use): the path driven with Work on is recorded, and
+        /// guidance follows the last finished pass one width to either side. A pass ends when Work
+        /// goes off (headland) or the tractor turns round.
+        /// </summary>
+        public bool Contour
+        {
+            get { lock (_lock) return _contour; }
+            set
+            {
+                lock (_lock)
+                {
+                    if (_contour == value) return;
+                    _contour = value;
+                    _contourNow.Clear();
+                    _contourRef = new List<GeoPoint>();
+                    _contourPlane = null;
+                }
+            }
+        }
+
+        /// <summary>Metres recorded of the pass being driven, and whether there is a pass to follow.</summary>
+        public (double NowMeters, bool HasPass) ContourState
+        {
+            get
+            {
+                lock (_lock) return (Length(_contourNow), _contourRef.Count >= 2);
+            }
+        }
+
+        private static double Length(List<GeoPoint> pts)
+        {
+            double len = 0;
+            for (int i = 1; i < pts.Count; i++) len += pts[i - 1].DistanceTo(pts[i]);
+            return len;
+        }
+
+        private void RecordContour(GnssFix fix)
+        {
+            if (!_contour || fix == null || !fix.HasPosition) return;
+            bool working = _working;
+            if (!working)
+            {
+                if (_contourWasWorking) FinishContourPass(_contourNow.Count);
+                _contourWasWorking = false;
+                return;
+            }
+            _contourWasWorking = true;
+            if (_contourPlane == null) _contourPlane = _fieldPlane ?? new LocalPlane(fix.Latitude, fix.Longitude);
+            GeoPoint p = _contourPlane.ToLocal(fix.Latitude, fix.Longitude);
+            if (_contourNow.Count > 0 && _contourNow[_contourNow.Count - 1].DistanceTo(p) < 1.0) return;
+            _contourNow.Add(p);
+            if (_contourNow.Count > 5000) _contourNow.RemoveAt(0);
+
+            // Turned round without switching Work off: the pass ends where the turn began.
+            int n = _contourNow.Count;
+            if (n >= 30)
+            {
+                double now = Bearing(_contourNow[n - 6], _contourNow[n - 1]);
+                double before = Bearing(_contourNow[n - 30], _contourNow[n - 25]);
+                if (Math.Abs(LocalPlane.AngleDiff(now, before)) > 150) FinishContourPass(n - 15);
+            }
+        }
+
+        /// <summary>The first <paramref name="count"/> points of the pass become the pass to follow; the rest starts the next one.</summary>
+        private void FinishContourPass(int count)
+        {
+            count = Math.Min(count, _contourNow.Count);
+            var done = _contourNow.GetRange(0, count);
+            if (Length(done) >= MinContourPassMeters) _contourRef = done;
+            _contourNow.RemoveRange(0, count);
+        }
+
+        private static double Bearing(GeoPoint a, GeoPoint b)
+            => LocalPlane.Wrap360(LocalPlane.ToDeg(Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing)));
+
+        /// <summary>Wheel spacing of the sprayer, metres: how far apart the two tramline tracks are drawn.</summary>
+        public double TramTrackWidth
+        {
+            get { lock (_lock) return _tramTrackWidth; }
+            set { lock (_lock) _tramTrackWidth = Math.Max(0.5, value); }
         }
 
         public double PassWidth
@@ -566,7 +685,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 _field = field;
                 _fieldPlane = field?.CreatePlane();
                 _fieldPoly = _fieldPlane == null ? null : field.BoundaryLocal(_fieldPlane);
-                _coverage?.SetBoundary(field?.Boundary);
+                _shape = _fieldPlane == null ? null : field.Shape(_fieldPlane);
+                _coverage?.SetBoundary(field?.Boundary, field?.Holes);
             }
         }
 
@@ -753,6 +873,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         }
 
         /// <summary>Marks point A at the current position and starts recording. False without a position.</summary>
+        /// <summary>A pivot circle needs at least this much arc driven to fit it.</summary>
+        public const double MinPivotArcMeters = 30;
+        public const double MinPivotRadiusMeters = 15, MaxPivotRadiusMeters = 1500;
+
         public bool SetA(LineKind kind = LineKind.Straight)
         {
             lock (_lock)
@@ -801,7 +925,32 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                     LongitudeB = _fix.Longitude,
                 };
 
-                if (_recordKind == LineKind.Curve)
+                if (_recordKind == LineKind.Pivot)
+                {
+                    // Fit the circle to the arc driven; A becomes the centre, B a point on the circle.
+                    var arc = new List<GeoPoint>(_recorded.Count + 1);
+                    foreach (TrackPoint t in _recorded) arc.Add(_recordPlane.ToLocal(t.Latitude, t.Longitude));
+                    arc.Add(_recordPlane.ToLocal(_fix.Latitude, _fix.Longitude));
+                    if (_recordedLength < MinPivotArcMeters)
+                    {
+                        error = "Drive at least " + MinPivotArcMeters + " m along the circle before setting B";
+                        return null;
+                    }
+                    if (!Geometry.FitCircle(arc, out GeoPoint centre, out double radius, out double rms)
+                        || radius < MinPivotRadiusMeters || radius > MaxPivotRadiusMeters || rms > 1.5)
+                    {
+                        error = "That was not a circle: drive along the pivot's wheel track, then press B";
+                        return null;
+                    }
+                    GeoPoint end = arc[arc.Count - 1];
+                    double k = radius / Math.Max(1e-6, end.DistanceTo(centre));
+                    var onCircle = new GeoPoint(centre.Northing + (end.Northing - centre.Northing) * k, centre.Easting + (end.Easting - centre.Easting) * k);
+                    _recordPlane.ToWgs84(centre, out double cLat, out double cLon);
+                    _recordPlane.ToWgs84(onCircle, out double bLat, out double bLon);
+                    line.LatitudeA = cLat; line.LongitudeA = cLon;
+                    line.LatitudeB = bLat; line.LongitudeB = bLon;
+                }
+                else if (_recordKind == LineKind.Curve || _recordKind == LineKind.Path)
                 {
                     var path = new List<TrackPoint>(_recorded);
                     TrackPoint lastPt = path[path.Count - 1];
@@ -861,7 +1010,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 }
                 if (_fieldPoly != null && _fieldPoly.Count >= 3)
                 {
-                    s.FieldSquareMeters = Geometry.Area(_fieldPoly);
+                    s.FieldSquareMeters = _shape.Area;
                     if (_coverage == null) s.WorkedInsideSquareMeters = 0;
                 }
 
@@ -889,30 +1038,65 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                                 s.Steer = Steering.Compute(shape.Points, v, _heading.Heading, s.Result.SameDirectionAsAb,
                                     Steering.LookaheadMeters(_fix.SpeedKmh));
                         }
+                        if (_line.TramEvery > 0)
+                        {
+                            s.OnTramline = Tramlines.IsTramline(_line, s.Result.Pass);
+                            // The tramlines within two sprayer widths each side.
+                            int reach = 2 * _line.TramEvery;
+                            for (int pass = s.Result.Pass - reach; pass <= s.Result.Pass + reach; pass++)
+                            {
+                                if (!Tramlines.IsTramline(_line, pass)) continue;
+                                var (left, right) = Tramlines.WheelTracks(_line.PassPolyline(_plane, pass, _passWidth), _tramTrackWidth);
+                                s.Tramlines.Add(new TramlineShape { Pass = pass, Left = left, Right = right });
+                            }
+                        }
                     }
 
                     if (_fieldPoly != null && _fieldPoly.Count >= 3)
                     {
                         GeoPoint fv = _fieldPlane.ToLocal(_fix.Latitude, _fix.Longitude);
-                        s.InsideField = Geometry.Contains(_fieldPoly, fv);
-                        s.DistanceToBoundary = Geometry.DistanceToEdge(_fieldPoly, fv);
+                        s.InsideField = _shape.Contains(fv);
+                        s.DistanceToBoundary = _shape.DistanceToEdge(fv);
+                        // Close to an obstacle: within its headland ring, or half the implement and 2 m.
+                        if (_shape.Holes.Count > 0)
+                        {
+                            double margin = Math.Max(_headlandWidth, _toolWidth / 2 + 2);
+                            s.NearObstacle = _shape.InHole(fv) || _shape.Holes.Any(h => Geometry.DistanceToEdge(h, fv) < margin);
+                        }
                     }
                 }
                 else if (_line != null)
                 {
                     s.Passes.Add(new PassShape { Pass = 0, Points = _line.PassPolyline(_plane, 0, _passWidth) });
                 }
+                if (hasPos && _line == null && _contour && _contourRef.Count >= 2 && _contourPlane != null)
+                {
+                    // Contour: the last pass and its neighbours one width to each side.
+                    List<GeoPoint> reference = Geometry.Reproject(_contourRef, _contourPlane, draw);
+                    GeoPoint v = s.Vehicle.Value;
+                    s.Result = AbGuidance.Compute(reference, v, _heading.Heading, _passWidth);
+                    s.ContourGuidance = true;
+                    for (int pass = -1; pass <= 1; pass++)
+                    {
+                        var shape = new PassShape { Pass = pass, Points = AbLine.OffsetPolyline(reference, pass * _passWidth, false, 30) };
+                        s.Passes.Add(shape);
+                        if (pass == s.Result.Pass)
+                            s.Steer = Steering.Compute(shape.Points, v, _heading.Heading, s.Result.SameDirectionAsAb, Steering.LookaheadMeters(_fix.SpeedKmh));
+                    }
+                }
 
                 if (_fieldPoly != null && _fieldPoly.Count >= 3)
                     s.Boundary = Geometry.Reproject(_fieldPoly, _fieldPlane, draw);
-                if (_fieldPoly != null && _fieldPoly.Count >= 3 && _headlandWidth > 0)
+                if (_shape != null)
                 {
-                    // Inward is left of a counter-clockwise outline, right of a clockwise one.
-                    double signed = 0;
-                    for (int i = 0, j = _fieldPoly.Count - 1; i < _fieldPoly.Count; j = i++)
-                        signed += _fieldPoly[j].Easting * _fieldPoly[i].Northing - _fieldPoly[i].Easting * _fieldPoly[j].Northing;
-                    List<GeoPoint> inner = Geometry.OffsetClosed(_fieldPoly, signed > 0 ? -_headlandWidth : _headlandWidth);
-                    s.HeadlandLine = Geometry.Reproject(inner, _fieldPlane, draw);
+                    foreach (List<GeoPoint> h in _shape.Holes) s.Holes.Add(Geometry.Reproject(h, _fieldPlane, draw));
+                    if (_shape.HasHeadland(_headlandWidth))
+                    {
+                        // The field edge moved inwards, each obstacle's edge moved outwards.
+                        List<List<GeoPoint>> lines = _shape.HeadlandLines(_headlandWidth);
+                        s.HeadlandLine = Geometry.Reproject(lines[0], _fieldPlane, draw);
+                        for (int i = 1; i < lines.Count; i++) s.HoleHeadlands.Add(Geometry.Reproject(lines[i], _fieldPlane, draw));
+                    }
                 }
                 s.HeadlandWidth = _headlandWidth;
                 s.InHeadland = _toolInHeadland;
@@ -949,7 +1133,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 {
                     foreach (TrackPoint t in _recorded) s.RecordingPath.Add(draw.ToLocal(t.Latitude, t.Longitude));
                     if (hasPos) s.RecordingPath.Add(draw.ToLocal(_fix.Latitude, _fix.Longitude));
-                    if (_recordKind == LineKind.Curve)
+                    if (_recordKind != LineKind.Straight)
                     {
                         s.RecordedMeters = _recordedLength;
                     }

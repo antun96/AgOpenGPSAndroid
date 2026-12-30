@@ -6,6 +6,38 @@ namespace AgOpenGPS.Mobile.Core.Guidance
     /// <summary>Polygon and polyline helpers on a <see cref="LocalPlane"/>.</summary>
     public static class Geometry
     {
+        /// <summary>
+        /// The circle that best fits the points (least squares, Kåsa): its centre and radius, and the
+        /// RMS distance of the points from it. False for fewer than 3 points or points on a straight line.
+        /// </summary>
+        public static bool FitCircle(IReadOnlyList<GeoPoint> pts, out GeoPoint centre, out double radius, out double rms)
+        {
+            centre = default; radius = rms = double.NaN;
+            int n = pts?.Count ?? 0;
+            if (n < 3) return false;
+            double me = 0, mn = 0;
+            foreach (GeoPoint p in pts) { me += p.Easting; mn += p.Northing; }
+            me /= n; mn /= n;
+            // Solve for the centre (u, v) relative to the mean.
+            double suu = 0, svv = 0, suv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
+            foreach (GeoPoint p in pts)
+            {
+                double u = p.Easting - me, v = p.Northing - mn;
+                suu += u * u; svv += v * v; suv += u * v;
+                suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u;
+            }
+            double det = suu * svv - suv * suv;
+            if (Math.Abs(det) < 1e-9) return false;
+            double b1 = 0.5 * (suuu + suvv), b2 = 0.5 * (svvv + svuu);
+            double uc = (b1 * svv - b2 * suv) / det, vc = (b2 * suu - b1 * suv) / det;
+            radius = Math.Sqrt(uc * uc + vc * vc + (suu + svv) / n);
+            centre = new GeoPoint(mn + vc, me + uc);
+            double sum = 0;
+            foreach (GeoPoint p in pts) { double d = p.DistanceTo(centre) - radius; sum += d * d; }
+            rms = Math.Sqrt(sum / n);
+            return true;
+        }
+
         /// <summary>Area of a closed polygon in square metres (shoelace formula; the closing edge is implied).</summary>
         public static double Area(IReadOnlyList<GeoPoint> poly)
         {

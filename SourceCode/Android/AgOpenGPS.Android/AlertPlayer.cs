@@ -37,6 +37,8 @@ namespace AgOpenGPS.Droid
                 AlertKind.LinkLost => (Tone.SupRadioNotavail, 1200),
                 AlertKind.OffLine => (Tone.PropBeep, 200),
                 AlertKind.HeadlandAhead => (Tone.CdmaPip, 500),
+                AlertKind.MarkerAhead => (Tone.CdmaAlertIncallLite, 600),
+                AlertKind.RowAlarm => (Tone.CdmaEmergencyRingback, 1000),
                 _ => (Tone.PropBeep, 200),
             };
             try { Tones?.StartTone(tone, ms); }
@@ -63,6 +65,8 @@ namespace AgOpenGPS.Droid
                 case AlertKind.LinkLost: return "Connection to the receiver lost";
                 case AlertKind.OffLine: return "Off the line";
                 case AlertKind.HeadlandAhead: return "Headland ahead";
+                case AlertKind.MarkerAhead: return "Marker ahead";
+                case AlertKind.RowAlarm: return "Planter row alarm";
                 default: return kind.ToString();
             }
         }

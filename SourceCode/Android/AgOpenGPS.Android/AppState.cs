@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using Android.Bluetooth;
 using Android.Content;
@@ -23,6 +25,11 @@ namespace AgOpenGPS.Droid
         public static AppSettings Settings { get; private set; }
         public static AbLineStore Lines { get; private set; }
         public static FieldStore Fields { get; private set; }
+        /// <summary>Saved implements; the one in use is copied into the settings (<see cref="UseImplement"/>).</summary>
+        public static ImplementStore Implements { get; private set; }
+        /// <summary>Field markers: stones, wet spots, poles...</summary>
+        public static MarkerStore Markers { get; private set; }
+        private static readonly MarkerWatch _markerWatch = new MarkerWatch();
         public static GuidanceEngine Guidance { get; } = new GuidanceEngine();
         public static LinkSupervisor Link { get; private set; }
         public static ConcurrentQueue<string> RawLog { get; } = new ConcurrentQueue<string>();
@@ -81,18 +88,32 @@ namespace AgOpenGPS.Droid
                     SecondsSinceCorrection = n != null && n.Frames > 0 && n.SecondsSinceLastFrame >= 0 ? n.SecondsSinceLastFrame : double.NaN,
                     CrossTrackMeters = g.Result?.CrossTrackMeters ?? double.NaN,
                     SpeedKmh = receiving ? st.Latest.SpeedKmh : double.NaN,
-                    DistanceToHeadland = g.HeadlandWidth > 0 ? g.DistanceToHeadland : double.NaN,
+                    DistanceToHeadland = g.DistanceToHeadland, // NaN without a headland (no width and no line set by hand)
                 };
 
                 // The job log follows Work (also the automatic headland pauses).
                 Jobs.Sample(DateTime.UtcNow, g.Working && receiving, g.ActiveField,
                     receiving && g.Fix != null ? g.Fix.Latitude : double.NaN, receiving && g.Fix != null ? g.Fix.Longitude : double.NaN,
-                    g.WorkedSquareMeters, Settings.ToolWidthMeters);
+                    g.WorkedSquareMeters, Settings.ToolWidthMeters, Implements?.Active?.Name, Implements?.Active?.WorkType);
                 foreach (AlertKind kind in _alerts.Update(inputs))
                 {
                     Sounds.Play(kind);
                     LastAlert = AlertPlayer.Message(kind);
                     LastAlertUtc = DateTime.UtcNow;
+                }
+
+                // Field markers ahead (stone, wet spot...): one sound, and what it is and how far.
+                if (receiving && g.Fix != null && Settings.Alerts.Contains(AlertKind.MarkerAhead))
+                {
+                    var near = _markerWatch.Update(Markers.For(g.ActiveField?.Id), g.Fix.Latitude, g.Fix.Longitude, g.VehicleHeading, g.Fix.SpeedKmh);
+                    if (near.Count > 0)
+                    {
+                        FieldMarker m = near[0].Marker;
+                        Sounds.Play(AlertKind.MarkerAhead);
+                        LastAlert = Tr.F("{0} ahead, {1:0} m", Tr.T(FieldMarker.KindName(m.Kind)), near[0].Meters)
+                            + (string.IsNullOrEmpty(m.Note) ? "" : ": " + m.Note);
+                        LastAlertUtc = DateTime.UtcNow;
+                    }
                 }
             }
             catch (Exception)
@@ -119,15 +140,57 @@ namespace AgOpenGPS.Droid
                 _context = context.ApplicationContext;
                 Settings = new AppSettings(_context);
                 string dir = _context.FilesDir.AbsolutePath;
-                Lines = new AbLineStore(Path.Combine(dir, "ablines.json"));
-                Fields = new FieldStore(Path.Combine(dir, "fields.json"));
                 Map = new MapTileProvider(Path.Combine(dir, "maptiles"));
-                Jobs = new JobLog(Path.Combine(dir, "jobs.json"));
+                LoadStores(dir);
                 ApplySettings();
+                OpenSavedField();
+            }
+        }
+
+        /// <summary>
+        /// Loads fields, lines, jobs, implements and markers. A file that cannot be read is moved
+        /// aside (kept, renamed) and noted in the crash log, so one bad file does not stop the app.
+        /// </summary>
+        private static void LoadStores(string dir)
+        {
+            Lines = SafeLoad(Path.Combine(dir, Backup.LinesFile), p => new AbLineStore(p));
+            Fields = SafeLoad(Path.Combine(dir, Backup.FieldsFile), p => new FieldStore(p));
+            Jobs = SafeLoad(Path.Combine(dir, Backup.JobsFile), p => new JobLog(p));
+            Implements = SafeLoad(Path.Combine(dir, Backup.ImplementsFile), p => new ImplementStore(p));
+            Markers = SafeLoad(Path.Combine(dir, Backup.MarkersFile), p => new MarkerStore(p));
+            try { MigrateImplement(); }
+            catch (Exception ex) { CrashLog.Record(ex, "Could not set up the implements"); }
+        }
+
+        private static T SafeLoad<T>(string path, Func<string, T> load)
+        {
+            try { return load(path); }
+            catch (Exception ex)
+            {
+                CrashLog.Record(ex, "Could not read " + Path.GetFileName(path) + ": moved aside, started without it");
+                try { File.Move(path, path + ".unreadable-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture), true); }
+                catch (Exception) { /* leave it */ }
+                return load(path);
+            }
+        }
+
+        /// <summary>Opens the field and line that were open last; if that fails, starts with no field open.</summary>
+        private static void OpenSavedField()
+        {
+            try
+            {
                 Guidance.SetActiveField(Fields.Active);
                 Guidance.SetCoverage(LoadCoverage(Fields.Active));
                 AbLine line = Lines.Active;
                 Guidance.SetActiveLine(line != null && line.FieldId == Fields.Active?.Id ? line : null);
+            }
+            catch (Exception ex)
+            {
+                CrashLog.Record(ex, "Could not open the last field: started with no field open");
+                try { Fields.SetActive(null); } catch (Exception) { }
+                Guidance.SetActiveField(null);
+                Guidance.SetCoverage(null);
+                Guidance.SetActiveLine(null);
             }
         }
 
@@ -142,8 +205,9 @@ namespace AgOpenGPS.Droid
             Guidance.CoverageEnabled = Settings.RecordCoverage;
             Guidance.Vehicle = Settings.BuildVehicleGeometry();
             Guidance.HeadlandWidth = Settings.HeadlandWidthMeters;
+            Guidance.TramTrackWidth = Settings.TramTrackMeters;
             Guidance.AutoHeadland = Settings.AutoHeadland;
-            Palette.SetDay(Settings.DayColours);
+            Palette.SetDay(Settings.AutoColours ? SunSaysDay() ?? Palette.Day : Settings.DayColours);
             Tr.SetLanguage(Settings.Language);
             lock (SteerLock)
             {
@@ -154,6 +218,7 @@ namespace AgOpenGPS.Droid
             if (Simulator != null) Simulator.Wheelbase = Settings.WheelbaseMeters;
             Guidance.UTurnRadius = Settings.UTurnRadiusMeters;
             Guidance.UTurnSkip = Settings.UTurnPass - 1;
+            if (_context != null) ApplyPlanter();
             if (Map != null) Map.UrlTemplate = string.IsNullOrWhiteSpace(Settings.MapUrl) ? MapTiles.DefaultUrl : Settings.MapUrl;
             ReloadAlerts();
         }
@@ -175,6 +240,8 @@ namespace AgOpenGPS.Droid
             {
                 Field field = Fields.Create(f.Name);
                 if (f.Boundary.Count >= 3) Fields.SetBoundary(field.Id, f.Boundary);
+                if (f.Boundary.Count >= 3 && f.Holes.Count > 0) Fields.SetHoles(field.Id, f.Holes);
+                if (f.Boundary.Count >= 3 && f.Headland.Count >= 3) Fields.SetHeadland(field.Id, f.Headland);
                 foreach (AbLine line in f.Lines)
                 {
                     line.FieldId = field.Id;
@@ -182,7 +249,7 @@ namespace AgOpenGPS.Droid
                     lineCount++;
                 }
                 first ??= field;
-                if (f.Boundary.Count >= 3) hectares += new Field { Boundary = f.Boundary }.AreaHectares;
+                if (f.Boundary.Count >= 3) hectares += new Field { Boundary = f.Boundary, Holes = f.Holes }.AreaHectares;
             }
             if (first != null)
             {
@@ -190,6 +257,166 @@ namespace AgOpenGPS.Droid
                     if (f.Id == first.Id) { OpenField(f); break; }
             }
             return (hectares, lineCount, first);
+        }
+
+        // ---------------------------------------------------------------- implements
+
+        /// <summary>The first start with saved implements: the implement settings so far become the first one.</summary>
+        private static void MigrateImplement()
+        {
+            if (Implements.Implements.Count > 0) return;
+            Implements.Save(new Implement
+            {
+                Name = Implements.NextName(),
+                Width = Settings.ToolWidthMeters,
+                Overlap = AppSettings.ParseMeters(Settings.ToolOverlap, 0),
+                Behind = AppSettings.ParseSigned(Settings.ToolBehind, 0),
+                Right = AppSettings.ParseSigned(Settings.ToolRight, 0),
+            });
+        }
+
+        /// <summary>
+        /// Puts an implement on the tractor: its width, overlap, offsets (and headland width, if it has
+        /// one) become the settings in use, and it is remembered as the active one.
+        /// </summary>
+        public static void UseImplement(Implement i)
+        {
+            if (i == null) return;
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            Implements.SetActive(i.Id);
+            Settings.ToolWidth = i.Width.ToString("0.###", ci);
+            Settings.ToolOverlap = i.Overlap.ToString("0.###", ci);
+            Settings.ToolBehind = i.Behind.ToString("0.###", ci);
+            Settings.ToolRight = i.Right.ToString("0.###", ci);
+            if (i.HeadlandWidth.HasValue) Settings.HeadlandWidth = i.HeadlandWidth.Value.ToString("0.###", ci);
+            Settings.Save();
+            ApplySettings();
+        }
+
+        // ---------------------------------------------------------------- planter monitor
+
+        /// <summary>The planter rows' lights (SeedControl over Bluetooth LE).</summary>
+        public static PlanterMonitor Planter { get; } = new PlanterMonitor();
+        private static PlanterLink _planterLink;
+
+        /// <summary>"Connected", "Connecting", "No connection" or "" when the planter monitor is off.</summary>
+        public static string PlanterState => _planterLink?.State ?? "";
+        public static PlanterInfo PlanterInfo => _planterLink?.Info;
+
+        /// <summary>Starts or stops the planter link as the settings say (on, and a planter chosen).</summary>
+        public static void ApplyPlanter()
+        {
+            string address = Settings.PlanterEnabled && BluetoothAdapter.CheckBluetoothAddress(Settings.PlanterAddress) ? Settings.PlanterAddress : null;
+            if (_planterLink != null && _planterLink.Address == address) return;
+            _planterLink?.Stop();
+            _planterLink = null;
+            Planter.SetConnected(false);
+            if (address == null) return;
+            _planterLink = new PlanterLink(_context, Adapter, address, Planter, OnRowAlarms);
+            _planterLink.Start();
+        }
+
+        /// <summary>Rows that just turned red: a sound (unless muted) and which rows, for the screen.</summary>
+        private static void OnRowAlarms(System.Collections.Generic.List<int> rows)
+        {
+            if (!Settings.Alerts.Contains(AlertKind.RowAlarm)) return;
+            Sounds.Play(AlertKind.RowAlarm);
+            PlanterStatus s = Planter.Last;
+            var parts = rows.Select(i =>
+            {
+                string reason = s != null && i < s.Rows.Count ? PlanterMonitor.ReasonLabel(s.Rows[i].Reason) : "";
+                return reason.Length == 0 ? Tr.F("row {0}", i + 1) : Tr.F("row {0} ({1})", i + 1, Tr.T(reason));
+            });
+            LastAlert = Tr.F("Planter alarm: {0}", string.Join(", ", parts));
+            LastAlertUtc = DateTime.UtcNow;
+        }
+
+        // ---------------------------------------------------------------- markers
+
+        /// <summary>Marks a spot at the tractor's position in the open field. Null without a position.</summary>
+        public static FieldMarker AddMarker(MarkerKind kind)
+        {
+            GnssFix fix = Guidance.GetSnapshot().Fix;
+            if (fix == null || !fix.HasPosition) return null;
+            return Markers.Add(new FieldMarker { FieldId = Fields.Active?.Id, Latitude = fix.Latitude, Longitude = fix.Longitude, Kind = kind });
+        }
+
+        // ---------------------------------------------------------------- full backup
+
+        private static string DataDir => _context.FilesDir.AbsolutePath;
+
+        /// <summary>
+        /// The data files for a full backup (fields, lines, jobs, tracks, worked areas), after saving
+        /// what is still in memory. Keys are the relative paths of <see cref="Backup.IsDataFile"/>.
+        /// </summary>
+        public static Dictionary<string, byte[]> CollectData()
+        {
+            SaveCoverage(force: true);
+            Jobs?.Save();
+            var files = new Dictionary<string, byte[]>();
+            string dir = DataDir;
+            foreach (string name in new[] { Backup.FieldsFile, Backup.LinesFile, Backup.JobsFile, Backup.ImplementsFile, Backup.MarkersFile })
+            {
+                string path = Path.Combine(dir, name);
+                if (File.Exists(path)) files[name] = File.ReadAllBytes(path);
+            }
+            foreach (string folder in new[] { Backup.TracksFolder, Backup.CoverageFolder })
+            {
+                string sub = Path.Combine(dir, folder);
+                if (!Directory.Exists(sub)) continue;
+                foreach (string path in Directory.GetFiles(sub))
+                {
+                    string rel = folder + "/" + Path.GetFileName(path);
+                    if (Backup.IsDataFile(rel)) files[rel] = File.ReadAllBytes(path);
+                }
+            }
+            return files;
+        }
+
+        /// <summary>
+        /// Replaces all fields, lines, jobs, tracks and worked areas with the ones from a full backup
+        /// and reloads them. A job running now is ended first.
+        /// </summary>
+        public static void ReplaceData(IDictionary<string, byte[]> files)
+        {
+            lock (Lock)
+            {
+                Jobs?.EndJob();
+                Guidance.Working = false;
+                Guidance.SetCoverage(null);
+                string dir = DataDir;
+                foreach (string name in new[] { Backup.FieldsFile, Backup.LinesFile, Backup.JobsFile, Backup.ImplementsFile, Backup.MarkersFile })
+                    File.Delete(Path.Combine(dir, name));
+                foreach (string folder in new[] { Backup.TracksFolder, Backup.CoverageFolder })
+                {
+                    string sub = Path.Combine(dir, folder);
+                    if (Directory.Exists(sub)) foreach (string f in Directory.GetFiles(sub)) File.Delete(f);
+                }
+                foreach (KeyValuePair<string, byte[]> f in files)
+                {
+                    if (!Backup.IsDataFile(f.Key)) continue; // never write anywhere else
+                    string path = Path.Combine(dir, f.Key.Replace('/', Path.DirectorySeparatorChar));
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    File.WriteAllBytes(path, f.Value);
+                }
+
+                LoadStores(dir); // MigrateImplement covers an older backup without implements
+                OpenSavedField();
+                try { MoveSimulatorToField(); } catch (Exception ex) { CrashLog.Record(ex, "Could not move the simulator to the field"); }
+            }
+        }
+
+        /// <summary>Bytes used by the app's data, by kind, for the Data page.</summary>
+        public static (long Fields, long Jobs, long Tracks, long Coverage, long Map) StorageUse()
+        {
+            string dir = DataDir;
+            long Size(string path) => File.Exists(path) ? new FileInfo(path).Length : 0;
+            long Folder(string path) => Directory.Exists(path) ? Directory.GetFiles(path, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) : 0;
+            return (Size(Path.Combine(dir, Backup.FieldsFile)) + Size(Path.Combine(dir, Backup.LinesFile)),
+                Size(Path.Combine(dir, Backup.JobsFile)),
+                Folder(Path.Combine(dir, Backup.TracksFolder)),
+                Folder(Path.Combine(dir, Backup.CoverageFolder)),
+                Map?.DiskBytes() ?? 0);
         }
 
         // ---------------------------------------------------------------- fields and lines
@@ -227,6 +454,7 @@ namespace AgOpenGPS.Droid
             if (wasOpen) Guidance.SetCoverage(null);
             try { File.Delete(CoveragePath(field)); } catch (IOException) { }
             Lines.DeleteForField(field.Id);
+            Markers.DeleteForField(field.Id);
             Fields.Delete(field.Id);
             if (wasOpen) OpenField(null);
         }
@@ -304,7 +532,16 @@ namespace AgOpenGPS.Droid
         private static string CoveragePath(Field field)
             => Path.Combine(_context.FilesDir.AbsolutePath, "coverage", field.Id + ".bin");
 
-        private static CoverageMap LoadCoverage(Field field) => field == null ? null : CoverageMap.Load(CoveragePath(field));
+        private static CoverageMap LoadCoverage(Field field)
+        {
+            if (field == null) return null;
+            try { return CoverageMap.Load(CoveragePath(field)); }
+            catch (Exception ex)
+            {
+                CrashLog.Record(ex, "Could not read the worked area of " + field.Name + ": shown empty");
+                return null;
+            }
+        }
 
         public static void SetWorking(bool on)
         {
@@ -312,13 +549,13 @@ namespace AgOpenGPS.Droid
             if (!on) SaveCoverage();
         }
 
-        /// <summary>Saves the open field's worked area if it changed. Coverage without a field is not kept.</summary>
-        public static void SaveCoverage()
+        /// <summary>Saves the open field's worked area if it changed (or always, with <paramref name="force"/>). Coverage without a field is not kept.</summary>
+        public static void SaveCoverage(bool force = false)
         {
             Field field = Fields?.Active;
             CoverageMap map = Guidance.Coverage;
             _lastCoverageSave = DateTime.UtcNow;
-            if (field == null || map == null || !map.Dirty) return;
+            if (field == null || map == null || (!map.Dirty && !force)) return;
             try { map.Save(CoveragePath(field)); }
             catch (IOException) { /* storage full: try again next time */ }
         }
@@ -331,6 +568,26 @@ namespace AgOpenGPS.Droid
                 SaveCoverage();
                 Jobs?.Save();
             }
+            // Automatic colours: checked once a minute (the screen rebuilds when they change).
+            if (Settings != null && Settings.AutoColours && (DateTime.UtcNow - _lastSunCheck).TotalSeconds >= 60)
+            {
+                _lastSunCheck = DateTime.UtcNow;
+                bool? day = SunSaysDay();
+                if (day.HasValue) Palette.SetDay(day.Value);
+            }
+            if (_context != null) AutoBackup.Tick(_context);
+        }
+
+        private static DateTime _lastSunCheck = DateTime.MinValue;
+
+        /// <summary>Day (true) or night by the sun at the tractor, or at the open field; null when the place is not known.</summary>
+        private static bool? SunSaysDay()
+        {
+            GnssFix fix = Guidance.GetSnapshot().Fix;
+            double lat, lon;
+            if (fix != null && fix.HasPosition) { lat = fix.Latitude; lon = fix.Longitude; }
+            else if (Fields?.Active == null || !Fields.Active.TryGetCentre(out lat, out lon)) return null;
+            return Sun.IsDay(lat, lon, DateTime.UtcNow);
         }
 
         /// <summary>Forgets the worked area of the open field.</summary>
@@ -345,6 +602,7 @@ namespace AgOpenGPS.Droid
         public static void UseLine(AbLine line)
         {
             Lines.SetActive(line?.Id);
+            if (line != null) Guidance.Contour = false; // a line replaces contour guidance
             Guidance.SetActiveLine(line == null ? null : Lines.Active);
         }
 

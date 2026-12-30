@@ -24,8 +24,8 @@ namespace AgOpenGPS.Mobile.Core.Tests
             Assert.That(HelpText.MarkdownToHtml("a*b and 2 * 3"), Does.Not.Contain("<i>"));
         }
 
-        [TestCase("user-guide.en.md", "<h2>AgOpenGPS for Android")]
-        [TestCase("user-guide.hr.md", "<h2>AgOpenGPS za Android")]
+        [TestCase("user-guide.en.md", "<h2>Centriranje – User guide")]
+        [TestCase("user-guide.hr.md", "<h2>Centriranje – Upute")]
         public void TheRealGuides_Convert(string file, string start)
         {
             // The guides live in docs/ at the repository root; the app embeds the same files.
@@ -49,6 +49,35 @@ namespace AgOpenGPS.Mobile.Core.Tests
         {
             string html = HelpText.MarkdownToHtml("# T\n\n## A\n\nOne.\n\nTwo.\n\n## B\n\n- x");
             Assert.That(html, Is.EqualTo("<h2>T</h2><h3>A</h3>One.<br><br>Two.<br><h3>B</h3>&nbsp;&nbsp;• x<br>"));
+        }
+
+        [Test]
+        public void ChaptersSplitAtSecondLevelHeadings()
+        {
+            var ch = HelpText.Chapters("# Guide\n\nIntro\n\n## First\n\nA\n\n### Sub\n\nB\n\n## Second\n\nC");
+            Assert.That(ch.ConvertAll(c => c.Title), Is.EqualTo(new[] { "Guide", "First", "Second" }));
+            Assert.That(ch[1].Markdown, Does.Contain("### Sub"));
+            Assert.That(ch[2].Markdown, Does.Not.Contain("A"));
+        }
+
+        [Test]
+        public void PictureLinesBecomeImagesWithACaption()
+        {
+            string html = HelpText.MarkdownToHtml("![The map](map-lines.en.png)");
+            Assert.That(html, Does.Contain("<img src=\"map-lines.en.png\">"));
+            Assert.That(html, Does.Contain("<i>The map</i>"));
+        }
+
+        [TestCase("user-guide.en.md")]
+        [TestCase("user-guide.hr.md")]
+        public void EveryPictureInTheGuidesExists(string file)
+        {
+            string dir = TestContext.CurrentContext.TestDirectory;
+            while (dir != null && !Directory.Exists(Path.Combine(dir, "docs"))) dir = Path.GetDirectoryName(dir);
+            Assume.That(dir, Is.Not.Null, "docs/ not found");
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
+                File.ReadAllText(Path.Combine(dir, "docs", file)), @"!\[.*?\]\(([\w.\-]+)\)"))
+                Assert.That(File.Exists(Path.Combine(dir, "docs", "help-images", m.Groups[1].Value)), Is.True, m.Groups[1].Value);
         }
     }
 }

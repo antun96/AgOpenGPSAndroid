@@ -12,7 +12,7 @@ namespace AgOpenGPS.Droid
     /// the vehicle sits low in the middle, the current pass is bold, neighbouring passes thin, and
     /// a line being recorded is drawn in orange.
     /// </summary>
-    public sealed class GuidanceView : View
+    public sealed partial class GuidanceView : View
     {
         private readonly Paint _current = Stroke(Palette.CurrentPass, 5);
         private readonly Paint _other = Stroke(Palette.OtherPass, 2);
@@ -20,6 +20,8 @@ namespace AgOpenGPS.Droid
         private readonly Paint _recording = Stroke(Palette.Recording, 4);
         private readonly Paint _boundary = Stroke(Palette.Boundary, 3);
         private readonly Paint _boundaryRec = Stroke(Palette.BoundaryRecording, 4);
+        private readonly Paint _tram = Stroke("#FF9800", 2.5f);
+        private readonly Paint _holeFill = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(110, 69, 39, 160) };
         private readonly Paint _vehicle = Fill(Palette.Vehicle);
         private readonly Paint _vehicleEdge = Stroke(Palette.VehicleEdge, 2);
         private readonly Paint _pointA = Fill("#FF7043");
@@ -42,6 +44,47 @@ namespace AgOpenGPS.Droid
         private readonly Paint _mapPaint = new Paint { FilterBitmap = true };
         private readonly Paint _scaleText = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#CFD8DC") };
         private readonly Paint _attribution = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#CFD8DC"), TextAlign = Paint.Align.Right };
+
+        /// <summary>Field markers to show (stones, wet spots...), or null.</summary>
+        public IReadOnlyList<AgOpenGPS.Mobile.Core.FieldMarker> Markers { get; set; }
+        /// <summary>A marker was tapped on the map.</summary>
+        public event Action<AgOpenGPS.Mobile.Core.FieldMarker> MarkerTapped;
+        private readonly List<(AgOpenGPS.Mobile.Core.FieldMarker Marker, float X, float Y)> _markerSpots = new List<(AgOpenGPS.Mobile.Core.FieldMarker, float, float)>();
+        private readonly Paint _markerText = new Paint(PaintFlags.AntiAlias) { Color = Color.White, TextAlign = Paint.Align.Center, FakeBoldText = true };
+        private readonly Paint _markerEdge = new Paint(PaintFlags.AntiAlias) { Color = Color.White };
+
+        private static string MarkerColour(AgOpenGPS.Mobile.Core.MarkerKind k)
+        {
+            switch (k)
+            {
+                case AgOpenGPS.Mobile.Core.MarkerKind.Stone: return "#8D6E63";
+                case AgOpenGPS.Mobile.Core.MarkerKind.WetSpot: return "#1E88E5";
+                case AgOpenGPS.Mobile.Core.MarkerKind.Pole: return "#E53935";
+                case AgOpenGPS.Mobile.Core.MarkerKind.Drain: return "#00897B";
+                default: return "#8E24AA";
+            }
+        }
+
+        /// <summary>A tap on the map: the marker under the finger (within 32 dp), if any.</summary>
+        private bool TapAt(float x, float y)
+        {
+            float best = 32 * _density;
+            AgOpenGPS.Mobile.Core.FieldMarker hit = null;
+            foreach (var (m, mx, my) in _markerSpots)
+            {
+                float d = (float)Math.Sqrt((mx - x) * (mx - x) + (my - y) * (my - y));
+                if (d < best) { best = d; hit = m; }
+            }
+            if (hit == null) return false;
+            MarkerTapped?.Invoke(hit);
+            return true;
+        }
+
+        /// <summary>The vehicle picture, and the implement's width and place for the pictures that show it (Settings).</summary>
+        public VehiclePicture Picture { get; set; } = VehiclePicture.Arrow;
+        public double ToolWidth { get; set; } = 6;
+        public double ToolBehind { get; set; }
+        public double ToolRight { get; set; }
 
         /// <summary>Draw the worked area (Settings).</summary>
         public bool ShowCoverage { get; set; } = true;
@@ -69,7 +112,7 @@ namespace AgOpenGPS.Droid
             }
             _abText.TextSize = 13 * _density;
             _hint.TextSize = global::Android.Util.TypedValue.ApplyDimension(global::Android.Util.ComplexUnitType.Sp, 18, context.Resources.DisplayMetrics);
-            foreach (Paint p in new[] { _current, _other, _refLine, _recording, _boundary, _boundaryRec, _vehicleEdge, _goalLine, _headland }) p.StrokeWidth *= _density;
+            foreach (Paint p in new[] { _current, _other, _refLine, _recording, _boundary, _boundaryRec, _vehicleEdge, _goalLine, _headland, _tram }) p.StrokeWidth *= _density;
         }
 
         public void Show(GuidanceSnapshot snap)
@@ -146,7 +189,6 @@ namespace AgOpenGPS.Droid
             _tilt = Math.Max(0, Math.Min(MapPerspective.MaxTiltDegrees, _tilt + degrees));
             Invalidate();
         }
-        private ScaleGestureDetector _pinch;
         private GestureDetector _gestures;
 
         // The camera of the last frame, for turning finger movements into metres.
@@ -219,40 +261,72 @@ namespace AgOpenGPS.Droid
 
         private void SetUpGestures(Context context)
         {
-            _pinch = new ScaleGestureDetector(context, new PinchListener(this));
             _gestures = new GestureDetector(context, new PanListener(this));
         }
 
-        private enum TwoFinger { Undecided, Rotate, Tilt, Zoom }
+        private enum TwoFinger { Undecided, Tilt, Free }
         private TwoFinger _twoFinger;
-        private double _startAngle, _lastAngle, _startSpan;
-        private float _startMidY, _lastMidY;
+        private double _startAngle, _lastAngle, _startSpan, _lastSpan;
+        private float _startMidY, _lastMidX, _lastMidY;
+        private bool _rotating, _rebase;
+
+        // A second finger touched during this gesture: the map does not pan with one finger again until
+        // all fingers are up, so lifting the fingers one after the other does not throw the map sideways.
+        private bool _multiTouch;
 
         public override bool OnTouchEvent(MotionEvent e)
         {
-            _pinch.OnTouchEvent(e);
+            if (EditorTouch(e)) return true;
+            MotionEventActions action = e.ActionMasked;
+            if (action == MotionEventActions.Down)
+            {
+                _multiTouch = false;
+                _flingId++; // a touch stops a gliding map
+            }
+            if (action == MotionEventActions.PointerDown && !_multiTouch)
+            {
+                _multiTouch = true;
+                // End the one-finger gesture (pan, long press, tap) that the first finger began.
+                MotionEvent cancel = MotionEvent.Obtain(e);
+                cancel.Action = MotionEventActions.Cancel;
+                _gestures.OnTouchEvent(cancel);
+                cancel.Recycle();
+            }
             if (e.PointerCount >= 2) TwoFingers(e);
-            else if (!_pinch.IsInProgress) _gestures.OnTouchEvent(e);
+            else if (!_multiTouch) _gestures.OnTouchEvent(e);
+            if (action == MotionEventActions.Up || action == MotionEventActions.Cancel) _multiTouch = false;
             return true;
         }
 
         /// <summary>
-        /// Two fingers: twist to rotate the map, slide both up or down to tilt it, pinch to zoom.
-        /// The first clear movement decides, so a pinch does not also turn the map.
+        /// Two fingers, like a phone map: pinch zooms around the point between the fingers, moving
+        /// them pans, a clear twist (20 degrees) turns the map while zoom goes on. Sliding both fingers
+        /// up or down without pinching tilts it.
         /// </summary>
         private void TwoFingers(MotionEvent e)
         {
+            MotionEventActions action = e.ActionMasked;
             float x0 = e.GetX(0), y0 = e.GetY(0), x1 = e.GetX(1), y1 = e.GetY(1);
             double angle = Math.Atan2(y1 - y0, x1 - x0) * 180.0 / Math.PI;
-            double span = Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
-            float midY = (y0 + y1) / 2;
-            MotionEventActions action = e.ActionMasked;
+            double span = Math.Max(1, Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)));
+            float midX = (x0 + x1) / 2, midY = (y0 + y1) / 2;
             if (action == MotionEventActions.PointerDown)
             {
                 _twoFinger = TwoFinger.Undecided;
-                _startAngle = _lastAngle = angle;
-                _startSpan = Math.Max(1, span);
-                _startMidY = _lastMidY = midY;
+                _rotating = false;
+                _startAngle = angle;
+                _startSpan = span;
+                _startMidY = midY;
+                _rebase = true;
+            }
+            // A finger joined or left: carry on from where the fingers are now, without a jump.
+            if (action == MotionEventActions.PointerUp || action == MotionEventActions.PointerDown || _rebase)
+            {
+                _rebase = action == MotionEventActions.PointerUp; // the next move has other fingers
+                _lastAngle = angle;
+                _lastSpan = span;
+                _lastMidX = midX;
+                _lastMidY = midY;
                 return;
             }
             if (action != MotionEventActions.Move) return;
@@ -262,17 +336,103 @@ namespace AgOpenGPS.Droid
                 double turned = Math.Abs(LocalPlane.AngleDiff(angle, _startAngle));
                 double stretched = Math.Abs(span / _startSpan - 1);
                 float slid = Math.Abs(midY - _startMidY);
-                if (turned > 10) _twoFinger = TwoFinger.Rotate;
-                else if (stretched > 0.15) _twoFinger = TwoFinger.Zoom;
-                else if (slid > 40 * _density && turned < 6 && stretched < 0.1) _twoFinger = TwoFinger.Tilt;
-                _lastAngle = angle;
-                _lastMidY = midY;
+                if (slid > 20 * _density && turned < 8 && stretched < 0.08)
+                {
+                    _twoFinger = TwoFinger.Tilt;
+                    _lastMidY = _startMidY; // the slide so far counts too: no dead start
+                }
+                else if (stretched > 0.04 || turned > 6 || Math.Abs(midX - _lastMidX) > 12 * _density)
+                {
+                    _twoFinger = TwoFinger.Free;
+                    _lastSpan = _startSpan; // the pinch so far counts too
+                }
+            }
+
+            if (_twoFinger == TwoFinger.Tilt)
+            {
+                TiltBy((_lastMidY - midY) / _density * 0.25); // slide up = lean back
+            }
+            else if (_twoFinger == TwoFinger.Free)
+            {
+                ZoomAt(midX, midY, span / _lastSpan);
+                if (!_rotating && Math.Abs(LocalPlane.AngleDiff(angle, _startAngle)) > 20) _rotating = true;
+                if (_rotating) RotateAt(midX, midY, -LocalPlane.AngleDiff(angle, _lastAngle));
+                // Moving both fingers moves the map (not while it follows the tractor: that keeps the tractor).
+                if (!_follow) Pan(midX, midY, _lastMidX - midX, _lastMidY - midY);
+            }
+            _lastAngle = angle;
+            _lastSpan = span;
+            _lastMidX = midX;
+            _lastMidY = midY;
+        }
+
+        /// <summary>Zooms keeping the ground under (sx, sy) where it is (around the tractor while following).</summary>
+        private void ZoomAt(float sx, float sy, double factor)
+        {
+            if (factor <= 0 || Math.Abs(factor - 1) < 1e-4) return;
+            if (_follow || _lastPlane == null || double.IsNaN(_camLat) || !ScreenToGround(sx, sy, out GeoPoint g))
+            {
+                ZoomBy(factor);
                 return;
             }
-            if (_twoFinger == TwoFinger.Rotate) RotateBy(-LocalPlane.AngleDiff(angle, _lastAngle));
-            else if (_twoFinger == TwoFinger.Tilt) TiltBy((_lastMidY - midY) / _density * 0.25); // slide up = lean back
-            _lastAngle = angle;
-            _lastMidY = midY;
+            // Keep within the zoom limits, so the point under the fingers really stays put.
+            double before = _zoom;
+            ZoomBy(factor);
+            if (_snap != null) _zoom = Math.Max(MinViewMeters / BaseViewMeters(_snap), Math.Min(MaxViewMeters / BaseViewMeters(_snap), _zoom));
+            double k = before / _zoom; // the real factor
+            GeoPoint c = _lastPlane.ToLocal(_camLat, _camLon);
+            var moved = new GeoPoint(g.Northing + (c.Northing - g.Northing) / k, g.Easting + (c.Easting - g.Easting) / k);
+            _lastPlane.ToWgs84(moved, out _camLat, out _camLon);
+            _lastCentre = moved;
+            _lastScale = (float)(_lastScale * k);
+        }
+
+        /// <summary>Turns the map by <paramref name="degrees"/> around the point (sx, sy) (around the tractor while following).</summary>
+        private void RotateAt(float sx, float sy, double degrees)
+        {
+            if (Math.Abs(degrees) < 1e-6) return;
+            if (_follow || _lastPlane == null || double.IsNaN(_camLat) || !ScreenToGround(sx, sy, out GeoPoint g))
+            {
+                RotateBy(degrees);
+                return;
+            }
+            GeoPoint c = _lastPlane.ToLocal(_camLat, _camLon);
+            // "Up" turns by the angle; the ground point keeps its place on the screen when the centre's
+            // offset from it turns the same way (a bearing turned clockwise by the angle).
+            double a = degrees * Math.PI / 180;
+            double de = c.Easting - g.Easting, dn = c.Northing - g.Northing;
+            var moved = new GeoPoint(g.Northing - de * Math.Sin(a) + dn * Math.Cos(a), g.Easting + de * Math.Cos(a) + dn * Math.Sin(a));
+            _lastPlane.ToWgs84(moved, out _camLat, out _camLon);
+            _lastCentre = moved;
+            RotateBy(degrees);
+            // Until the next frame is drawn, further finger moves use the new rotation.
+            double h = _camRotation * Math.PI / 180;
+            _frameSin = Math.Sin(h);
+            _frameCos = Math.Cos(h);
+        }
+
+        // ---------------------------------------------------------------- fling: the map glides on
+
+        private int _flingId;
+
+        private void StartFling(float x, float y, float vx, float vy)
+        {
+            if (_follow || Editor != null) return;
+            int id = ++_flingId;
+            long last = Java.Lang.JavaSystem.NanoTime();
+            void Step()
+            {
+                if (id != _flingId) return;
+                long now = Java.Lang.JavaSystem.NanoTime();
+                float dt = Math.Min(0.05f, (now - last) / 1e9f);
+                last = now;
+                Pan(x, y, -vx * dt, -vy * dt);
+                float decay = (float)Math.Exp(-4.0 * dt); // about a second to stop
+                vx *= decay;
+                vy *= decay;
+                if (vx * vx + vy * vy > 40 * 40 * _density * _density) PostOnAnimation(new Java.Lang.Runnable(Step));
+            }
+            PostOnAnimation(new Java.Lang.Runnable(Step));
         }
 
         /// <summary>Moves the map with the finger. Leaves "follow" and keeps the current rotation, so it holds still.</summary>
@@ -308,31 +468,29 @@ namespace AgOpenGPS.Droid
             Invalidate();
         }
 
-        private sealed class PinchListener : ScaleGestureDetector.SimpleOnScaleGestureListener
-        {
-            private readonly GuidanceView _v;
-            public PinchListener(GuidanceView v) { _v = v; }
-            public override bool OnScale(ScaleGestureDetector detector)
-            {
-                if (_v._twoFinger == TwoFinger.Rotate || _v._twoFinger == TwoFinger.Tilt) return true;
-                _v.ZoomBy(detector.ScaleFactor);
-                return true;
-            }
-        }
-
         private sealed class PanListener : GestureDetector.SimpleOnGestureListener
         {
             private readonly GuidanceView _v;
             public PanListener(GuidanceView v) { _v = v; }
             public override bool OnDown(MotionEvent e) => true;
+            public override bool OnFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY)
+            {
+                _v.StartFling(e2.GetX(), e2.GetY(), velocityX, velocityY);
+                return true;
+            }
+
             public override bool OnScroll(MotionEvent e1, MotionEvent e2, float distanceX, float distanceY)
             {
                 _v.Pan(e2.GetX(), e2.GetY(), distanceX, distanceY);
                 return true;
             }
+            // While a boundary is edited every tap counts at once (quick taps add corners); no double-tap zoom.
+            public override bool OnSingleTapUp(MotionEvent e) => _v.Editor != null && _v.EditorTap(e.GetX(), e.GetY());
+            public override bool OnSingleTapConfirmed(MotionEvent e) => _v.Editor == null && _v.TapAt(e.GetX(), e.GetY());
+
             public override bool OnDoubleTap(MotionEvent e)
             {
-                _v.ZoomBy(2);
+                if (_v.Editor == null) _v.ZoomBy(2);
                 return true;
             }
         }
@@ -344,6 +502,8 @@ namespace AgOpenGPS.Droid
             base.OnDraw(canvas);
             canvas.DrawColor(Color.ParseColor(Palette.MapBackground));
             GuidanceSnapshot s = _snap;
+            // Drawing a boundary with no position and no field yet: the editor's plane places the map.
+            if (s != null && s.DrawPlane == null && Editor != null) s.DrawPlane = Editor.Plane;
 
             if (s?.DrawPlane == null)
             {
@@ -395,6 +555,7 @@ namespace AgOpenGPS.Droid
 
             double h = heading * Math.PI / 180.0;
             double sin = Math.Sin(h), cos = Math.Cos(h);
+            _frameSin = sin; _frameCos = cos; _frameCx = cx; _frameCy = cy;
 
             // The tilt is one matrix over the whole flat drawing; text on top is drawn after it.
             var persp = new MapPerspective(_tilt, cx, cy, 1.5 * Math.Max(1, Height));
@@ -440,6 +601,21 @@ namespace AgOpenGPS.Droid
 
             DrawLine(s.Boundary, _boundary, closed: true);
             DrawLine(s.HeadlandLine, _headland, closed: true);
+            // Obstacles: shaded, edged like the boundary, with their own headland ring.
+            foreach (List<GeoPoint> hole in s.Holes)
+            {
+                if (hole.Count < 3) continue;
+                using (var path = new Path())
+                {
+                    ToScreen(hole[0], out float hx, out float hy);
+                    path.MoveTo(hx, hy);
+                    for (int i = 1; i < hole.Count; i++) { ToScreen(hole[i], out hx, out hy); path.LineTo(hx, hy); }
+                    path.Close();
+                    canvas.DrawPath(path, _holeFill);
+                }
+                DrawLine(hole, _boundary, closed: true);
+            }
+            foreach (List<GeoPoint> ring in s.HoleHeadlands) DrawLine(ring, _headland, closed: true);
             if (s.UTurnPath.Count >= 2)
             {
                 _uturn.SetPathEffect(s.UTurnActive ? null : new DashPathEffect(new[] { 10 * _density, 6 * _density }, 0));
@@ -454,6 +630,13 @@ namespace AgOpenGPS.Droid
                     ToScreen(s.BoundaryPath[i], out float kx, out float ky);
                     canvas.DrawCircle(kx, ky, 7 * _density, _cornerDot);
                 }
+            }
+
+            // Tramlines: the sprayer's two wheel tracks.
+            foreach (TramlineShape t in s.Tramlines)
+            {
+                DrawLine(t.Left, _tram);
+                DrawLine(t.Right, _tram);
             }
 
             int current = s.Result?.Pass ?? 0;
@@ -497,25 +680,41 @@ namespace AgOpenGPS.Droid
                     canvas.DrawCircle(gx, gy, 6 * _density, _goal);
                 }
 
-                // Vehicle: an arrow pointing the way it drives.
-                float w = 14 * _density, len = 30 * _density;
+                // The vehicle, pointing the way it drives (the picture chosen in Settings).
                 canvas.Save();
                 canvas.Translate(tx, ty);
                 canvas.Rotate((float)(vehicleHeading - heading));
-                using (var arrow = new Path())
-                {
-                    arrow.MoveTo(0, -len * 0.6f);
-                    arrow.LineTo(w, len * 0.4f);
-                    arrow.LineTo(0, len * 0.15f);
-                    arrow.LineTo(-w, len * 0.4f);
-                    arrow.Close();
-                    canvas.DrawPath(arrow, _vehicle);
-                    canvas.DrawPath(arrow, _vehicleEdge);
-                }
+                VehicleDrawer.Draw(canvas, Picture, _density, scale, ToolWidth, ToolBehind, ToolRight, _vehicle, _vehicleEdge);
                 canvas.Restore();
             }
 
             canvas.Restore(); // end of the tilted drawing
+            if (Editor != null) DrawEditor(canvas, s, persp);
+
+            // Field markers: round pins with a letter, drawn upright also on a tilted map.
+            _markerSpots.Clear();
+            IReadOnlyList<AgOpenGPS.Mobile.Core.FieldMarker> markers = Markers;
+            if (markers != null && markers.Count > 0 && Editor == null)
+            {
+                float r = 11 * _density;
+                _markerText.TextSize = 12 * _density;
+                foreach (AgOpenGPS.Mobile.Core.FieldMarker m in markers)
+                {
+                    ToScreen(s.DrawPlane.ToLocal(m.Latitude, m.Longitude), out float fx, out float fy);
+                    if (!persp.IsFlat && fy < cy - persp.HorizonAbovePivot * 0.95) continue; // beyond the horizon
+                    persp.ToScreen(fx, fy, out double sx, out double sy);
+                    float px = (float)sx, py = (float)sy;
+                    if (px < -r || py < -r || px > Width + r || py > Height + r) continue;
+                    using (var fill = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor(MarkerColour(m.Kind)) })
+                    {
+                        canvas.DrawCircle(px, py, r + 2 * _density, _markerEdge);
+                        canvas.DrawCircle(px, py, r, fill);
+                    }
+                    string letter = Tr.T(AgOpenGPS.Mobile.Core.FieldMarker.KindName(m.Kind)).Substring(0, 1).ToUpperInvariant();
+                    canvas.DrawText(letter, px, py + 4.5f * _density, _markerText);
+                    _markerSpots.Add((m, px, py));
+                }
+            }
 
             if (!persp.IsFlat)
             {
@@ -531,7 +730,7 @@ namespace AgOpenGPS.Droid
             if (Map != null && !string.IsNullOrEmpty(MapAttribution))
                 canvas.DrawText(MapAttribution, Width - 6 * _density, Height - 6 * _density, _attribution);
 
-            if (s.ActiveLine == null && !s.Recording && !s.RecordingBoundary && s.Boundary.Count < 3)
+            if (s.ActiveLine == null && !s.ContourGuidance && !s.Recording && !s.RecordingBoundary && s.Boundary.Count < 3 && Editor == null)
                 canvas.DrawText(Tr.T("No line: press A, drive, press B"), Width / 2f, Height * 0.2f, _hint);
 
             // Scale: the width of the view in metres.

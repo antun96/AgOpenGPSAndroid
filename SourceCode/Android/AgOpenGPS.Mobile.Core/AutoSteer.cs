@@ -41,6 +41,8 @@ namespace AgOpenGPS.Mobile.Core
         TurnDoesNotFit,
         /// <summary>Outside the field boundary.</summary>
         LeftField,
+        /// <summary>Close to an obstacle inside the field: the driver steers round it.</summary>
+        Obstacle,
     }
 
     /// <summary>
@@ -114,6 +116,8 @@ namespace AgOpenGPS.Mobile.Core
         public bool? InsideField;
         /// <summary>A headland turn is planned that does not fit, and its start is reached.</summary>
         public bool TurnBlockedHere;
+        /// <summary>Close to an obstacle (pond, trees, pole) inside the field.</summary>
+        public bool NearObstacle;
         /// <summary>Latest message from the module, or null.</summary>
         public SteerFeedback Feedback;
 
@@ -135,6 +139,7 @@ namespace AgOpenGPS.Mobile.Core
             {
                 i.InsideField = s.InsideField;
                 i.TurnBlockedHere = s.UTurnBlocked && !double.IsNaN(s.UTurnDistance) && s.UTurnDistance < 1.0;
+                i.NearObstacle = s.NearObstacle;
             }
             if (s?.Steer != null)
             {
@@ -288,6 +293,7 @@ namespace AgOpenGPS.Mobile.Core
             if (double.IsNaN(i.SteerDegrees) || double.IsNaN(i.CrossTrackMeters)) return SteerOffReason.NoLine;
             if (i.InsideField == false) return SteerOffReason.LeftField;
             if (i.TurnBlockedHere) return SteerOffReason.TurnDoesNotFit;
+            if (i.NearObstacle) return SteerOffReason.Obstacle;
             if (Math.Abs(i.CrossTrackMeters) > s.MaxOffLineMeters) return SteerOffReason.OffLine;
 
             double speed = double.IsNaN(i.SpeedKmh) ? 0 : Math.Abs(i.SpeedKmh);
@@ -324,6 +330,7 @@ namespace AgOpenGPS.Mobile.Core
                 case SteerOffReason.SteerSwitch: return "AutoSteer: steer switch off or wheel turned";
                 case SteerOffReason.TurnDoesNotFit: return "AutoSteer: the turn does not fit in the headland";
                 case SteerOffReason.LeftField: return "AutoSteer: outside the field";
+                case SteerOffReason.Obstacle: return "AutoSteer: obstacle ahead, steer round it by hand";
                 default: return "";
             }
         }

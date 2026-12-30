@@ -102,6 +102,19 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             }
         }
 
+        /// <summary>Tramlines of a line: every <paramref name="every"/> passes from pass <paramref name="first"/>; every 0 = none.</summary>
+        public void SetTramlines(string id, int every, int first)
+        {
+            lock (_lock)
+            {
+                AbLine line = _data.Lines.FirstOrDefault(l => l.Id == id);
+                if (line == null) return;
+                line.TramEvery = Math.Max(0, every);
+                line.TramFirst = first;
+                Save();
+            }
+        }
+
         public void Delete(string id)
         {
             lock (_lock)

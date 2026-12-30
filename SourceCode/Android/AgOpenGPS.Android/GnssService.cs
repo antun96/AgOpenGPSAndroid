@@ -21,7 +21,7 @@ namespace AgOpenGPS.Droid
     [Service(Exported = false, ForegroundServiceType = ForegroundService.TypeConnectedDevice)]
     public class GnssService : Service
     {
-        public const string ActionStop = "org.agopengps.android.STOP";
+        public const string ActionStop = "hr.centriranje.app.STOP";
         private const string ChannelId = "link";
         private const int NotificationId = 1;
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -59,7 +59,7 @@ namespace AgOpenGPS.Droid
             if (_wakeLock == null)
             {
                 var pm = (PowerManager)GetSystemService(PowerService);
-                _wakeLock = pm.NewWakeLock(WakeLockFlags.Partial, "AgOpenGPS::Link");
+                _wakeLock = pm.NewWakeLock(WakeLockFlags.Partial, "Centriranje::Link");
                 _wakeLock.SetReferenceCounted(false);
                 _wakeLock.Acquire();
             }
@@ -73,6 +73,17 @@ namespace AgOpenGPS.Droid
 
             // If Android kills the process, the link is gone with it: do not restart empty.
             return StartCommandResult.NotSticky;
+        }
+
+        /// <summary>
+        /// The app was swiped away from the recent apps: that means "quit", so the connection ends
+        /// and the notification goes. Leaving with Home keeps everything running in the background.
+        /// </summary>
+        public override void OnTaskRemoved(Intent rootIntent)
+        {
+            Task.Run(AppState.Disconnect); // stops this service too
+            StopSelf();
+            base.OnTaskRemoved(rootIntent);
         }
 
         public override void OnDestroy()
@@ -103,7 +114,7 @@ namespace AgOpenGPS.Droid
             var nm = (NotificationManager)GetSystemService(NotificationService);
             var channel = new NotificationChannel(ChannelId, Tr.T("Receiver connection"), NotificationImportance.Low)
             {
-                Description = Tr.T("Shown while AgOpenGPS is connected to the receiver"),
+                Description = Tr.T("Shown while Centriranje is connected to the receiver"),
             };
             channel.SetShowBadge(false);
             nm.CreateNotificationChannel(channel);
@@ -137,7 +148,7 @@ namespace AgOpenGPS.Droid
             LinkSnapshot link = AppState.Link?.GetSnapshot();
             if (link == null)
             {
-                title = "AgOpenGPS";
+                title = "Centriranje";
                 text = Tr.T("Not connected");
                 return;
             }

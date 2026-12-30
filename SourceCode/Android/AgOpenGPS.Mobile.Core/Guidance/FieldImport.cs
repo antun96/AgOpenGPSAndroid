@@ -12,6 +12,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public string Name;
         /// <summary>Empty for a field without a recorded boundary (from an AgOpenGPS export).</summary>
         public List<TrackPoint> Boundary = new List<TrackPoint>();
+        /// <summary>Obstacles (holes of the polygon, KML inner boundaries), each at least 3 points.</summary>
+        public List<List<TrackPoint>> Holes = new List<List<TrackPoint>>();
+        /// <summary>A headland line set for the field (ISOXML headland polygon); empty when none.</summary>
+        public List<TrackPoint> Headland = new List<TrackPoint>();
         /// <summary>A-B lines of the field (AgOpenGPS exports only); ids are new, FieldId is not set yet.</summary>
         public List<AbLine> Lines = new List<AbLine>();
         /// <summary>Links lines to their field inside one file.</summary>
@@ -23,23 +27,39 @@ namespace AgOpenGPS.Mobile.Core.Guidance
     {
         public string Name, Kind, Key, FieldName, LineKind;
         public double Nudge;
+        public int TramEvery, TramFirst;
     }
 
     /// <summary>
     /// Reads field outlines from GeoJSON (Polygon / MultiPolygon, WGS84 longitude-latitude, as
     /// geojson.io, QGIS and most GIS exports write) or KML (Google Earth, ARKOD/AGRONET exports).
-    /// Only outer outlines are used; holes are ignored for now.
+    /// Holes in a polygon (KML inner boundaries) become the field's obstacles.
     /// </summary>
     public static class FieldImport
     {
+        /// <summary>A file's bytes: an ISOXML zip, or text (GeoJSON, KML, ISOXML).</summary>
+        public static List<ImportedField> Parse(byte[] data, string fallbackName)
+        {
+            if (IsoXml.IsZip(data)) return Finish(IsoXml.ParseZip(data), fallbackName);
+            return Parse(System.Text.Encoding.UTF8.GetString(data ?? new byte[0]), fallbackName);
+        }
+
+        private static List<ImportedField> Finish(List<ImportedField> result, string fallbackName)
+        {
+            for (int i = 0; i < result.Count; i++)
+                if (string.IsNullOrWhiteSpace(result[i].Name)) result[i].Name = result.Count == 1 ? fallbackName : fallbackName + " " + (i + 1);
+            return result;
+        }
+
         /// <summary>All polygons in the file. Throws FormatException with a readable reason.</summary>
         public static List<ImportedField> Parse(string text, string fallbackName)
         {
             if (string.IsNullOrWhiteSpace(text)) throw new FormatException("The file is empty");
             string t = text.TrimStart('﻿', ' ', '\t', '\r', '\n');
             List<ImportedField> result = t.StartsWith("{", StringComparison.Ordinal) ? ParseGeoJson(t, fallbackName)
+                : t.StartsWith("<", StringComparison.Ordinal) && IsoXml.IsIsoXml(t) ? IsoXml.Parse(t)
                 : t.StartsWith("<", StringComparison.Ordinal) ? ParseKml(t, fallbackName)
-                : throw new FormatException("Not a GeoJSON or KML file");
+                : throw new FormatException("Not a GeoJSON, KML or ISOXML file");
 
             if (result.Count == 0) throw new FormatException("No field outline (polygon) found in the file");
             for (int i = 0; i < result.Count; i++)
@@ -83,11 +103,16 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 if (owner == null && fields.Count == 1) owner = fields[0];
                 if (owner == null) continue;
 
-                bool curve = info.LineKind == "curve" && pts.Count > 2;
+                LineKind kind = info.LineKind == "curve" ? LineKind.Curve : info.LineKind == "boundary" ? LineKind.Boundary
+                    : info.LineKind == "pivot" ? LineKind.Pivot : info.LineKind == "path" ? LineKind.Path : LineKind.Straight;
+                if (kind != LineKind.Straight && kind != LineKind.Pivot && pts.Count <= 2) kind = LineKind.Straight;
+                bool curve = kind != LineKind.Straight && kind != LineKind.Pivot;
                 owner.Lines.Add(new AbLine
                 {
                     Name = string.IsNullOrWhiteSpace(info.Name) ? "AB " + (owner.Lines.Count + 1) : info.Name,
-                    Kind = curve ? LineKind.Curve : LineKind.Straight,
+                    Kind = kind,
+                    TramEvery = info.TramEvery,
+                    TramFirst = info.TramFirst,
                     LatitudeA = pts[0].Latitude,
                     LongitudeA = pts[0].Longitude,
                     LatitudeB = pts[pts.Count - 1].Latitude,
@@ -126,6 +151,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                         fi.FieldName = Str(props, "field");
                         fi.LineKind = Str(props, "lineKind");
                         if (props.TryGetProperty("nudge_m", out JsonElement nudge) && nudge.ValueKind == JsonValueKind.Number) fi.Nudge = nudge.GetDouble();
+                        if (props.TryGetProperty("tram_every", out JsonElement te) && te.ValueKind == JsonValueKind.Number) fi.TramEvery = te.GetInt32();
+                        if (props.TryGetProperty("tram_first", out JsonElement tf) && tf.ValueKind == JsonValueKind.Number) fi.TramFirst = tf.GetInt32();
                     }
                     bool hasGeometry = e.TryGetProperty("geometry", out JsonElement geom) && geom.ValueKind == JsonValueKind.Object;
                     if (hasGeometry) ReadGeoJsonObject(geom, fi, list, lines);
@@ -137,12 +164,12 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                     break;
                 case "Polygon":
                     if (e.TryGetProperty("coordinates", out JsonElement rings) && rings.GetArrayLength() > 0)
-                        Add(list, info, ReadRing(rings[0]));
+                        Add(list, info, ReadRing(rings[0]), Inner(rings));
                     break;
                 case "MultiPolygon":
                     if (e.TryGetProperty("coordinates", out JsonElement polys))
                         foreach (JsonElement poly in polys.EnumerateArray())
-                            if (poly.GetArrayLength() > 0) Add(list, info, ReadRing(poly[0]));
+                            if (poly.GetArrayLength() > 0) Add(list, info, ReadRing(poly[0]), Inner(poly));
                     break;
                 case "LineString":
                     // Only lines marked as A-B lines by an AgOpenGPS export; other lines (roads, ditches) are skipped.
@@ -150,6 +177,14 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                         lines.Add((info, ReadRing(coords)));
                     break;
             }
+        }
+
+        /// <summary>The rings after the first one of a GeoJSON polygon: its holes.</summary>
+        private static List<List<TrackPoint>> Inner(JsonElement rings)
+        {
+            var holes = new List<List<TrackPoint>>();
+            for (int i = 1; i < rings.GetArrayLength(); i++) holes.Add(ReadRing(rings[i]));
+            return holes;
         }
 
         private static List<TrackPoint> ReadRing(JsonElement ring)
@@ -167,6 +202,9 @@ namespace AgOpenGPS.Mobile.Core.Guidance
 
         private static readonly Regex Placemark = new Regex(@"<(?:\w+:)?Placemark\b.*?</(?:\w+:)?Placemark>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
         private static readonly Regex KmlName = new Regex(@"<(?:\w+:)?name>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</(?:\w+:)?name>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        private static readonly Regex KmlPolygon = new Regex(@"<(?:\w+:)?Polygon\b.*?</(?:\w+:)?Polygon>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        private static readonly Regex InnerCoords = new Regex(
+            @"<(?:\w+:)?innerBoundaryIs>.*?<(?:\w+:)?coordinates>(.*?)</(?:\w+:)?coordinates>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
         private static readonly Regex OuterCoords = new Regex(
             @"<(?:\w+:)?outerBoundaryIs>.*?<(?:\w+:)?coordinates>(.*?)</(?:\w+:)?coordinates>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
@@ -179,19 +217,31 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             {
                 Match nm = KmlName.Match(block);
                 string name = nm.Success ? System.Net.WebUtility.HtmlDecode(nm.Groups[1].Value.Trim()) : null;
-                foreach (Match m in OuterCoords.Matches(block))
+                // Each polygon: its outer boundary, and its inner boundaries as obstacles.
+                MatchCollection polygons = KmlPolygon.Matches(block);
+                IEnumerable<string> shapes = polygons.Count > 0 ? ToStrings(polygons) : new[] { block };
+                foreach (string shape in shapes)
                 {
-                    var pts = new List<TrackPoint>();
-                    foreach (string tuple in m.Groups[1].Value.Split(new[] { ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries))
-                    {
-                        string[] parts = tuple.Split(',');
-                        if (parts.Length < 2) continue;
-                        pts.Add(Point(D(parts[1]), D(parts[0]))); // KML is lon,lat[,alt]
-                    }
-                    Add(list, new FeatureInfo { Name = name }, pts);
+                    Match outer = OuterCoords.Match(shape);
+                    if (!outer.Success) continue;
+                    var holes = new List<List<TrackPoint>>();
+                    foreach (Match inner in InnerCoords.Matches(shape)) holes.Add(KmlPoints(inner.Groups[1].Value));
+                    Add(list, new FeatureInfo { Name = name }, KmlPoints(outer.Groups[1].Value), holes);
                 }
             }
             return list;
+        }
+
+        private static List<TrackPoint> KmlPoints(string coordinates)
+        {
+            var pts = new List<TrackPoint>();
+            foreach (string tuple in coordinates.Split(new[] { ' ', '\n', '\r', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] parts = tuple.Split(',');
+                if (parts.Length < 2) continue;
+                pts.Add(Point(D(parts[1]), D(parts[0]))); // KML is lon,lat[,alt]
+            }
+            return pts;
         }
 
         private static IEnumerable<string> ToStrings(MatchCollection mc)
@@ -215,13 +265,26 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             return new TrackPoint(lat, lon);
         }
 
-        private static void Add(List<ImportedField> list, FeatureInfo info, List<TrackPoint> pts)
+        private static void Add(List<ImportedField> list, FeatureInfo info, List<TrackPoint> pts, List<List<TrackPoint>> holes = null)
         {
-            // Drop the repeated closing point: boundaries here are closed implicitly.
+            Open(pts);
+            if (pts.Count < 3) return;
+            var f = new ImportedField { Name = info.Name, Key = info.Key, Boundary = pts };
+            if (holes != null)
+                foreach (List<TrackPoint> h in holes)
+                {
+                    Open(h);
+                    if (h.Count >= 3) f.Holes.Add(h);
+                }
+            list.Add(f);
+        }
+
+        /// <summary>Drops the repeated closing point: outlines here are closed implicitly.</summary>
+        private static void Open(List<TrackPoint> pts)
+        {
             if (pts.Count > 1 && Math.Abs(pts[0].Latitude - pts[pts.Count - 1].Latitude) < 1e-10
                 && Math.Abs(pts[0].Longitude - pts[pts.Count - 1].Longitude) < 1e-10)
                 pts.RemoveAt(pts.Count - 1);
-            if (pts.Count >= 3) list.Add(new ImportedField { Name = info.Name, Key = info.Key, Boundary = pts });
         }
     }
 }
