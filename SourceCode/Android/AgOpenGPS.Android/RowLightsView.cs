@@ -26,6 +26,15 @@ namespace AgOpenGPS.Droid
         private readonly Paint _pill = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#1565C0") };
         private readonly Paint _pillText = new Paint(PaintFlags.AntiAlias) { Color = Color.White, FakeBoldText = true, TextAlign = Paint.Align.Center };
 
+        private readonly Paint _figures = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#ECEFF1") };
+        private readonly Paint _off = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#FFB74D"), TextAlign = Paint.Align.Center, FakeBoldText = true };
+
+        /// <summary>The planter's averages after the caption ("20 400 /ha · 98.4 % · 0.42 ha"); "" for none.</summary>
+        public string Figures { get; set; } = "";
+
+        /// <summary>Per row: seeds/ha short ("20.6k") and spacing ("65 cm"), orange when off; null or empty for none.</summary>
+        public List<(string Population, bool PopulationOff, string Spacing, bool SpacingOff)> RowFigures { get; set; }
+
         /// <summary>Text of the small button in the corner (tapping anywhere on the strip opens the statistics); "" for none.</summary>
         public string ButtonText { get; set; } = "";
 
@@ -40,6 +49,8 @@ namespace AgOpenGPS.Droid
             _label.TextSize = 13 * _d;
             _title.TextSize = 15 * _d;
             _pillText.TextSize = 14 * _d;
+            _figures.TextSize = 15 * _d;
+            _off.TextSize = 13 * _d;
         }
 
         private float PillWidth => ButtonText.Length == 0 ? 0 : _pillText.MeasureText(ButtonText) + 20 * _d;
@@ -62,8 +73,9 @@ namespace AgOpenGPS.Droid
         {
             int n = Math.Max(1, _lights.Count);
             float lightsWidth = n * RowWidth + 2 * PadDp * _d;
-            float w = Math.Max(lightsWidth, _title.MeasureText(_caption) + PillWidth + 3 * PadDp * _d);
-            float h = (PadDp + 20 + LightDp + 34 + PadDp - 4) * _d; // room for a reason on two lines
+            float head = _title.MeasureText(_caption) + (Figures.Length > 0 ? _figures.MeasureText(Figures) + PadDp * _d : 0);
+            float w = Math.Max(lightsWidth, head + PillWidth + 3 * PadDp * _d);
+            float h = (PadDp + 20 + LightDp + 48 + PadDp - 4) * _d; // three short lines under each light
             SetMeasuredDimension(ResolveSize((int)Math.Ceiling(w), widthMeasureSpec), ResolveSize((int)Math.Ceiling(h), heightMeasureSpec));
         }
 
@@ -88,6 +100,7 @@ namespace AgOpenGPS.Droid
             float r = 10 * _d;
             canvas.DrawRoundRect(new RectF(0, 0, Width, Height), r, r, _back);
             canvas.DrawText(_caption, PadDp * _d, (PadDp + 14) * _d, _title);
+            if (Figures.Length > 0) canvas.DrawText(Figures, (2 * PadDp) * _d + _title.MeasureText(_caption), (PadDp + 14) * _d, _figures);
             if (ButtonText.Length > 0)
             {
                 float pw = PillWidth, right = Width - PadDp * _d * 0.7f, top = 6 * _d;
@@ -110,16 +123,28 @@ namespace AgOpenGPS.Droid
                 _number.Color = light == RowLight.Warn ? Color.ParseColor("#212121") : Color.White;
                 string mark = light == RowLight.NoConnection ? "–" : (i + 1).ToString();
                 canvas.DrawText(mark, cx, cy + 7 * _d, _number);
-                string label = light == RowLight.Warn || light == RowLight.Alarm ? Tr.T(PlanterMonitor.ReasonLabel(reason)) : "";
-                if (label.Length == 0) continue;
-                // A reason wider than its row ("nema sjemena") goes on two lines, so labels never touch.
-                int space = label.LastIndexOf(' ');
-                if (_label.MeasureText(label) > RowWidth - 4 * _d && space > 0)
+                float line = cy + lr + 16 * _d;
+                var fig = RowFigures != null && i < RowFigures.Count && light != RowLight.NoConnection ? RowFigures[i] : default;
+                if (!string.IsNullOrEmpty(fig.Population))
                 {
-                    canvas.DrawText(label.Substring(0, space), cx, cy + lr + 16 * _d, _label);
-                    canvas.DrawText(label.Substring(space + 1), cx, cy + lr + 30 * _d, _label);
+                    canvas.DrawText(fig.Population, cx, line, fig.PopulationOff ? _off : _label);
+                    line += 14 * _d;
                 }
-                else canvas.DrawText(label, cx, cy + lr + 16 * _d, _label);
+                string label = light == RowLight.Warn || light == RowLight.Alarm ? Tr.T(PlanterMonitor.ReasonLabel(reason)) : "";
+                if (label.Length == 0)
+                {
+                    if (!string.IsNullOrEmpty(fig.Spacing)) canvas.DrawText(fig.Spacing, cx, line, fig.SpacingOff ? _off : _label);
+                    continue;
+                }
+                // The reason instead of the spacing; wider than its row ("nema sjemena") on two lines, so labels never touch.
+                Paint p = string.IsNullOrEmpty(fig.Population) ? _label : _off;
+                int space = label.LastIndexOf(' ');
+                if (p.MeasureText(label) > RowWidth - 4 * _d && space > 0)
+                {
+                    canvas.DrawText(label.Substring(0, space), cx, line, p);
+                    canvas.DrawText(label.Substring(space + 1), cx, line + 14 * _d, p);
+                }
+                else canvas.DrawText(label, cx, line, p);
             }
         }
     }

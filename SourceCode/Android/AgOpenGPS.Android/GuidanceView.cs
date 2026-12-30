@@ -93,6 +93,9 @@ namespace AgOpenGPS.Droid
         private readonly Paint _tilePaint = new Paint { FilterBitmap = false };
         private static readonly int Worked = Color.Argb(110, 102, 187, 106).ToArgb();
         private static readonly int Twice = Color.Argb(140, 239, 83, 80).ToArgb();
+        /// <summary>Planter row colours on the worked area: warning yellow, alarm a strong red (stronger than overlap).</summary>
+        internal static readonly int RowWarn = Color.Argb(190, 253, 216, 53).ToArgb();
+        internal static readonly int RowAlarm = Color.Argb(215, 213, 0, 0).ToArgb();
         private float _density;
 
         public GuidanceView(Context context) : base(context)
@@ -854,13 +857,16 @@ namespace AgOpenGPS.Droid
 
             byte[] counts = map.CopyTile(t.TileX, t.TileY);
             if (counts == null) return null;
+            byte[] quality = map.CopyQuality(t.TileX, t.TileY); // planter rows, where sown with a planter monitor
             int n = CoverageMap.TileCells;
             var pixels = new int[n * n];
             for (int row = 0; row < n; row++)          // row 0 of the tile is its south edge,
                 for (int col = 0; col < n; col++)      // row 0 of a bitmap is its top: flip
                 {
                     byte c = counts[row * n + col];
-                    pixels[(n - 1 - row) * n + col] = c == 0 ? 0 : c == 1 ? Worked : Twice;
+                    byte q = quality == null ? (byte)0 : quality[row * n + col];
+                    pixels[(n - 1 - row) * n + col] = q == CoverageMap.QualityAlarm ? RowAlarm : q == CoverageMap.QualityWarn ? RowWarn
+                        : c == 0 ? 0 : c == 1 ? Worked : Twice;
                 }
             Bitmap bmp = Bitmap.CreateBitmap(pixels, n, n, Bitmap.Config.Argb8888);
             cached.Bitmap?.Recycle();

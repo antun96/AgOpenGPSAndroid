@@ -63,6 +63,7 @@ namespace AgOpenGPS.Droid
         private HorizontalScrollView _simScroll;
         private RowLightsView _rowLights;
         private PlanterStatsPanel _planterStats;
+        private string _workKey;
         private ScrollView _planterStatsBox;
         private static bool _planterStatsOpen; // kept while the app runs
         private ScrollView _panelScroll;
@@ -1190,7 +1191,23 @@ namespace AgOpenGPS.Droid
             _work.Visibility = coverageOn ? ViewStates.Visible : ViewStates.Gone;
             _stats.Visibility = coverageOn ? ViewStates.Visible : ViewStates.Gone;
             _workLabel.Visibility = ViewStates.Visible; // the implement button below it is always there
-            _work.Text = g.Working ? Tr.T("Work: ON") : g.WorkPausedInHeadland ? Tr.T("Work: headland") : Tr.T("Work: OFF");
+            string workText = g.Working ? Tr.T("Work: ON") : g.WorkPausedInHeadland ? Tr.T("Work: headland") : Tr.T("Work: OFF");
+            string workSub = !(settings.WorkFollowsPlanter && settings.PlanterEnabled) ? ""
+                : AppState.AutoWork.Paused ? Tr.T("by hand until the planter is raised")
+                : AppState.Planter.Fresh(DateTime.UtcNow) ? Tr.T("AUTO · from the planter") : Tr.T("AUTO · no planter signal");
+            string workKey = workText + "|" + workSub;
+            if (_workKey != workKey)
+            {
+                _workKey = workKey;
+                if (workSub.Length == 0) _work.Text = workText;
+                else
+                {
+                    // The second line smaller, under the big "Work: ON".
+                    var text = new global::Android.Text.SpannableString(workText + "\n" + workSub);
+                    text.SetSpan(new global::Android.Text.Style.RelativeSizeSpan(0.6f), workText.Length + 1, text.Length(), global::Android.Text.SpanTypes.ExclusiveExclusive);
+                    _work.TextFormatted = text;
+                }
+            }
             _work.SetBackgroundColor(Color.ParseColor(g.Working ? "#2E7D32" : "#9E9E9E"));
             _work.SetTextColor(Color.White);
             _stats.Text = g.WorkedSquareMeters > 0 || !double.IsNaN(g.FieldSquareMeters) ? FormatStats(g) : "";
@@ -1431,9 +1448,28 @@ namespace AgOpenGPS.Droid
                 : last.Simulation ? Tr.T("Planter: simulation")
                 : last.ImplementType == 2 ? Tr.T("Seed drill") : Tr.T("Planter");
             _rowLights.ButtonText = Tr.T(_planterStatsOpen ? "Statistics ◂" : "Statistics ▸");
+            // The planter's averages in the strip's header, and per row seeds/ha and spacing under the lights.
+            PlanterSummary sum = fresh ? AppState.PlanterSummary() : null;
+            if (sum != null && !double.IsNaN(sum.SeedsPerHa))
+            {
+                _rowLights.Figures = Tr.F("{0} /ha · {1} · {2}", PlanterFormat.Population(sum.SeedsPerHa), PlanterFormat.Percent(sum.SingulationPercent), PlanterFormat.Hectares(sum.TripHectares));
+                var figs = new List<(string, bool, string, bool)>();
+                foreach (RowStats r in sum.Rows)
+                    figs.Add((PlanterFormat.Thousands(r.SeedsPerHa), r.PopulationOff, double.IsNaN(r.SpacingCm) ? "" : r.SpacingCm.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " cm", r.PopulationOff));
+                _rowLights.RowFigures = figs;
+            }
+            else
+            {
+                _rowLights.Figures = "";
+                _rowLights.RowFigures = null;
+            }
             _rowLights.Show(AppState.Planter.Lights(now), caption, fresh && last.Simulation);
             _planterStatsBox.Visibility = _planterStatsOpen ? ViewStates.Visible : ViewStates.Gone;
-            if (_planterStatsOpen) _planterStats.Show(AppState.PlanterSummary(), fresh);
+            if (_planterStatsOpen)
+            {
+                GuidanceSnapshot gs = AppState.Guidance.GetSnapshot();
+                _planterStats.Show(sum ?? AppState.PlanterSummary(), fresh, gs.RowAlarmSquareMeters, gs.RowWarnSquareMeters);
+            }
             // Above the simulator bar while it shows.
             var lp = (FrameLayout.LayoutParams)_rowLights.LayoutParameters;
             int bottom = _simScroll.Visibility == ViewStates.Visible ? Dp(100) : Dp(30);
@@ -1718,7 +1754,7 @@ namespace AgOpenGPS.Droid
             _implementButton = Ui.Button(this, "", () => ImplementDialogs.Choose(this, null), 48);
             _implementButton.SetTextSize(global::Android.Util.ComplexUnitType.Sp, 15);
             panel.AddView(_implementButton);
-            _work = Ui.Button(this, Tr.T("Work: OFF"), () => AppState.SetWorking(!AppState.Guidance.Working), 72);
+            _work = Ui.Button(this, Tr.T("Work: OFF"), AppState.ToggleWorkByHand, 72);
             _work.SetTextSize(global::Android.Util.ComplexUnitType.Sp, 22);
             panel.AddView(_work);
             _stats = Ui.Text(this, 15, false, Palette.PanelText);

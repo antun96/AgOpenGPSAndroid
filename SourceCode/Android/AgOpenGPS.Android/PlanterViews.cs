@@ -22,9 +22,14 @@ namespace AgOpenGPS.Droid
         public static string Population(double v) =>
             double.IsNaN(v) ? "–" : Math.Round(v / 100.0) * 100 >= 1000 ? (Math.Round(v / 100.0) * 100).ToString("#,0", Inv).Replace(",", " ") : Math.Round(v).ToString(Inv);
 
+        /// <summary>Seeds per hectare in thousands, short for under a light ("20.6k"); "" when unknown.</summary>
+        public static string Thousands(double v) => double.IsNaN(v) ? "" : (v / 1000.0).ToString(v >= 100000 ? "0" : "0.0", Inv) + "k";
+
         public static string Percent(double v) => double.IsNaN(v) ? "–" : v.ToString("0.0", Inv) + " %";
         public static string Cm(double v) => double.IsNaN(v) ? "–" : v.ToString("0.0", Inv) + " cm";
         public static string Hectares(double v) => double.IsNaN(v) ? "–" : v.ToString(v < 100 ? "0.00" : "0.0", Inv) + " ha";
+        /// <summary>A small area in m², from 1000 m² in hectares.</summary>
+        public static string Area(double m2) => m2 < 1000 ? Math.Round(m2).ToString("0", Inv) + " m²" : Hectares(m2 / 10000.0);
         public static string Speed(double v) => double.IsNaN(v) ? "–" : v.ToString("0.0", Inv) + " km/h";
         public static string Rate(double v) => double.IsNaN(v) ? "–" : v.ToString("0.0", Inv) + " ha/h";
 
@@ -54,7 +59,7 @@ namespace AgOpenGPS.Droid
     /// </summary>
     public sealed class PlanterStatsPanel : LinearLayout
     {
-        private readonly TextView _pop, _popCap, _sing, _singCap, _area, _areaCap, _rate, _rateCap, _foot;
+        private readonly TextView _pop, _popCap, _sing, _singCap, _area, _areaCap, _rate, _rateCap, _foot, _problems;
         private readonly LinearLayout _table;
         private readonly List<TextView[]> _cells = new List<TextView[]>();
 
@@ -89,6 +94,10 @@ namespace AgOpenGPS.Droid
             AddView(grid1);
             AddView(grid2);
 
+            _problems = Ui.Text(c, 14, true, "#B71C1C");
+            _problems.SetPadding(0, Ui.Dp(c, 8), 0, 0);
+            AddView(_problems);
+
             _table = new LinearLayout(c) { Orientation = Orientation.Vertical };
             _table.SetPadding(0, Ui.Dp(c, 10), 0, 0);
             AddView(_table);
@@ -120,8 +129,13 @@ namespace AgOpenGPS.Droid
             return cells;
         }
 
-        public void Show(PlanterSummary s, bool fresh)
+        /// <param name="alarmM2">Ground on this field's map where a row was red (not sown properly), m².</param>
+        /// <param name="warnM2">Ground where a row was yellow, m².</param>
+        public void Show(PlanterSummary s, bool fresh, double alarmM2 = 0, double warnM2 = 0)
         {
+            _problems.Text = alarmM2 <= 0 && warnM2 <= 0 ? ""
+                : Tr.F("On the map: {0} not sown properly (red), {1} with warnings (yellow)", PlanterFormat.Area(alarmM2), PlanterFormat.Area(warnM2));
+            _problems.Visibility = _problems.Text.Length > 0 ? ViewStates.Visible : ViewStates.Gone;
             _pop.Text = PlanterFormat.Population(s.SeedsPerHa);
             _popCap.Text = s.TargetSeedsPerHa > 0 ? Tr.F("seeds/ha (target {0})", PlanterFormat.Population(s.TargetSeedsPerHa)) : Tr.T("seeds/ha");
             _sing.Text = PlanterFormat.Percent(s.SingulationPercent);

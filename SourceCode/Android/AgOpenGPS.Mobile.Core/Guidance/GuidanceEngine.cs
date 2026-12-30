@@ -106,6 +106,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public double WorkedSquareMeters;
         /// <summary>Area worked more than once, square metres.</summary>
         public double OverlapSquareMeters;
+        /// <summary>Ground where a planter row warned (yellow) or was in alarm (red), m².</summary>
+        public double RowWarnSquareMeters, RowAlarmSquareMeters;
         /// <summary>Worked area inside the field boundary; NaN without a boundary.</summary>
         public double WorkedInsideSquareMeters = double.NaN;
         /// <summary>Area inside the field boundary; NaN without a boundary.</summary>
@@ -528,6 +530,42 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             }
         }
 
+        private byte[] _rowQuality;          // planter rows, left to right (CoverageMap.Quality*)
+        private DateTime _rowQualityUtc;
+        /// <summary>Row colours older than this are not painted (no recent planter message).</summary>
+        public const double RowQualityMaxAgeSeconds = 3.0;
+
+        /// <summary>
+        /// The planter's rows as they are now, left to right as seen from the seat (CoverageMap
+        /// QualityNone/Ok/Warn/Alarm). While working, the worked strip is then painted row by row
+        /// in these colours. Null clears them.
+        /// </summary>
+        public void SetRowQuality(byte[] rows, DateTime utc)
+        {
+            lock (_lock)
+            {
+                _rowQuality = rows == null || rows.Length == 0 ? null : (byte[])rows.Clone();
+                _rowQualityUtc = utc;
+            }
+        }
+
+        private static GeoPoint Lerp(GeoPoint a, GeoPoint b, double t) =>
+            new GeoPoint(a.Northing + (b.Northing - a.Northing) * t, a.Easting + (b.Easting - a.Easting) * t);
+
+        /// <summary>Paints the planter rows' colours over the strip just worked: the implement width split evenly into the rows.</summary>
+        private void PaintRowQuality(GeoPoint prevLeft, GeoPoint prevRight, GeoPoint left, GeoPoint right, DateTime utc)
+        {
+            byte[] rows = _rowQuality;
+            if (rows == null || (utc - _rowQualityUtc).TotalSeconds > RowQualityMaxAgeSeconds) return;
+            int n = rows.Length;
+            for (int i = 0; i < n; i++)
+            {
+                if (rows[i] == CoverageMap.QualityNone) continue;
+                double t0 = (double)i / n, t1 = (double)(i + 1) / n;
+                _coverage.PaintQuality(Lerp(prevLeft, prevRight, t0), Lerp(prevLeft, prevRight, t1), Lerp(left, right, t1), Lerp(left, right, t0), rows[i]);
+            }
+        }
+
         private void PaintCoverage(GnssFix fix)
         {
             if (!_working || !_coverageEnabled || !fix.HasPosition || double.IsNaN(_heading.Heading) || _toolWidth < 0.05) return;
@@ -548,7 +586,11 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             {
                 double step = _prevCentre.Value.DistanceTo(c);
                 if (step < 0.02) return; // standing still: nothing new, keep the old edge
-                if (step <= MaxPaintStepMeters) _coverage.PaintQuad(_prevLeft.Value, _prevRight.Value, right, left);
+                if (step <= MaxPaintStepMeters)
+                {
+                    _coverage.PaintQuad(_prevLeft.Value, _prevRight.Value, right, left);
+                    PaintRowQuality(_prevLeft.Value, _prevRight.Value, left, right, DateTime.UtcNow);
+                }
             }
             _prevCentre = c;
             _prevLeft = left;
@@ -1006,6 +1048,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 {
                     s.WorkedSquareMeters = _coverage.CoveredSquareMeters;
                     s.OverlapSquareMeters = _coverage.OverlapSquareMeters;
+                    s.RowWarnSquareMeters = _coverage.WarnSquareMeters;
+                    s.RowAlarmSquareMeters = _coverage.AlarmSquareMeters;
                     s.WorkedInsideSquareMeters = _coverage.CoveredInsideSquareMeters;
                 }
                 if (_fieldPoly != null && _fieldPoly.Count >= 3)

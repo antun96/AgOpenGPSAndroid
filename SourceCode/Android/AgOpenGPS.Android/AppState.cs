@@ -296,7 +296,50 @@ namespace AgOpenGPS.Droid
         // ---------------------------------------------------------------- planter monitor
 
         /// <summary>The planter rows' lights (SeedControl over Bluetooth LE).</summary>
-        public static PlanterMonitor Planter { get; } = new PlanterMonitor();
+        public static PlanterMonitor Planter { get; } = CreatePlanterMonitor();
+
+        /// <summary>"Work follows the planter" (Settings → Planter monitor).</summary>
+        public static PlanterAutoWork AutoWork { get; } = new PlanterAutoWork();
+
+        private static PlanterMonitor CreatePlanterMonitor()
+        {
+            var m = new PlanterMonitor();
+            m.StatusReceived += OnPlanterStatus;
+            return m;
+        }
+
+        /// <summary>
+        /// Each planter message (Bluetooth thread): the rows' colours for painting the worked area
+        /// row by row, and Work switched with the planter when that is on.
+        /// </summary>
+        private static void OnPlanterStatus(PlanterStatus s)
+        {
+            try
+            {
+                var rows = new byte[s.Rows.Count];
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    RowState st = s.Rows[i].State;
+                    rows[i] = !s.Working ? CoverageMap.QualityNone : st == RowState.Ok ? CoverageMap.QualityOk
+                        : st == RowState.Warn ? CoverageMap.QualityWarn : st == RowState.Alarm ? CoverageMap.QualityAlarm : CoverageMap.QualityNone;
+                }
+                Guidance.SetRowQuality(rows, s.ReceivedUtc);
+
+                AppSettings settings = Settings;
+                if (settings == null) return;
+                bool? work = AutoWork.Update(settings.WorkFollowsPlanter && settings.PlanterEnabled, true, s.Working, Guidance.Working);
+                if (work.HasValue) SetWorking(work.Value);
+            }
+            catch (Exception ex) { CrashLog.Record(ex, "Planter message"); }
+        }
+
+        /// <summary>The driver tapped the Work button: switch, and pause "Work follows the planter" until the planter is raised and lowered again.</summary>
+        public static void ToggleWorkByHand()
+        {
+            bool on = !Guidance.Working;
+            if (Settings.WorkFollowsPlanter && Settings.PlanterEnabled) AutoWork.ManualSwitch();
+            SetWorking(on);
+        }
         private static PlanterLink _planterLink;
 
         /// <summary>"Connected", "Connecting", "No connection" or "" when the planter monitor is off.</summary>

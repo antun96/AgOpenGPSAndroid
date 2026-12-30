@@ -33,13 +33,18 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public const double CellSize = 0.25;
         public const int TileCells = 64;
         public const double TileMeters = TileCells * CellSize;
-        private const string Magic = "AOGCOV1";
+        private const string Magic = "AOGCOV2";
+        private const string MagicV1 = "AOGCOV1";
+
+        /// <summary>How well a row was sown on a cell (planter monitor): none, OK, warning, alarm.</summary>
+        public const byte QualityNone = 0, QualityOk = 1, QualityWarn = 2, QualityAlarm = 3;
 
         private readonly object _lock = new object();
         private readonly Dictionary<long, Tile> _tiles = new Dictionary<long, Tile>();
         private List<GeoPoint> _boundary; // on this map's plane
         private List<List<GeoPoint>> _holes = new List<List<GeoPoint>>(); // obstacles, on this map's plane
         private long _covered, _overlap, _coveredInside;
+        private long _warnCells, _alarmCells;
 
         public CoverageMap(double originLatitude, double originLongitude)
         {
@@ -53,6 +58,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
 
         public double CoveredSquareMeters { get { lock (_lock) return _covered * CellSize * CellSize; } }
         public double OverlapSquareMeters { get { lock (_lock) return _overlap * CellSize * CellSize; } }
+        /// <summary>Ground where a planter row warned (yellow), m².</summary>
+        public double WarnSquareMeters { get { lock (_lock) return _warnCells * CellSize * CellSize; } }
+        /// <summary>Ground where a planter row was in alarm (red: not sown properly), m².</summary>
+        public double AlarmSquareMeters { get { lock (_lock) return _alarmCells * CellSize * CellSize; } }
         /// <summary>Worked area inside the boundary; NaN without a boundary.</summary>
         public double CoveredInsideSquareMeters
         {
@@ -117,6 +126,64 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                         if (Geometry.Contains(quad, centre)) Increment(x, y);
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// Marks how well the cells whose centre lies in a-b-c-d were sown (one planter row's strip):
+        /// <see cref="QualityOk"/>, <see cref="QualityWarn"/> or <see cref="QualityAlarm"/>. The latest
+        /// pass over a cell decides its colour.
+        /// </summary>
+        public void PaintQuality(GeoPoint a, GeoPoint b, GeoPoint c, GeoPoint d, byte quality)
+        {
+            if (quality == QualityNone || quality > QualityAlarm) return;
+            var quad = new[] { a, b, c, d };
+            double minN = Math.Min(Math.Min(a.Northing, b.Northing), Math.Min(c.Northing, d.Northing));
+            double maxN = Math.Max(Math.Max(a.Northing, b.Northing), Math.Max(c.Northing, d.Northing));
+            double minE = Math.Min(Math.Min(a.Easting, b.Easting), Math.Min(c.Easting, d.Easting));
+            double maxE = Math.Max(Math.Max(a.Easting, b.Easting), Math.Max(c.Easting, d.Easting));
+            if (maxN - minN > 200 || maxE - minE > 200) return;
+            int x0 = (int)Math.Floor(minE / CellSize), x1 = (int)Math.Floor(maxE / CellSize);
+            int y0 = (int)Math.Floor(minN / CellSize), y1 = (int)Math.Floor(maxN / CellSize);
+            lock (_lock)
+            {
+                for (int y = y0; y <= y1; y++)
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        var centre = new GeoPoint((y + 0.5) * CellSize, (x + 0.5) * CellSize);
+                        if (Geometry.Contains(quad, centre)) SetQuality(x, y, quality);
+                    }
+            }
+        }
+
+        private void SetQuality(int x, int y, byte q)
+        {
+            int tx = FloorDiv(x, TileCells), ty = FloorDiv(y, TileCells);
+            long key = Pack(tx, ty);
+            if (!_tiles.TryGetValue(key, out Tile tile))
+            {
+                tile = new Tile();
+                _tiles[key] = tile;
+            }
+            tile.Quality ??= new byte[TileCells * TileCells];
+            int i = (y - ty * TileCells) * TileCells + (x - tx * TileCells);
+            byte before = tile.Quality[i];
+            if (before == q) return;
+            tile.Quality[i] = q;
+            tile.Version++;
+            Dirty = true;
+            if (before == QualityWarn) _warnCells--;
+            else if (before == QualityAlarm) _alarmCells--;
+            if (q == QualityWarn) _warnCells++;
+            else if (q == QualityAlarm) _alarmCells++;
+        }
+
+        /// <summary>A copy of a tile's sowing quality (row 0 = south), or null when nothing was sown with a planter monitor there.</summary>
+        public byte[] CopyQuality(int tx, int ty)
+        {
+            lock (_lock)
+            {
+                return _tiles.TryGetValue(Pack(tx, ty), out Tile t) && t.Quality != null ? (byte[])t.Quality.Clone() : null;
             }
         }
 
@@ -195,6 +262,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             {
                 _tiles.Clear();
                 _covered = _overlap = _coveredInside = 0;
+                _warnCells = _alarmCells = 0;
                 Dirty = true;
             }
         }
@@ -221,6 +289,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                         w.Write(tx);
                         w.Write(ty);
                         w.Write(kv.Value.Counts);
+                        w.Write(kv.Value.Quality != null);
+                        if (kv.Value.Quality != null) w.Write(kv.Value.Quality);
                     }
                 }
                 Dirty = false;
@@ -236,7 +306,9 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 if (!File.Exists(path)) return null;
                 using (var r = new BinaryReader(File.OpenRead(path), Encoding.ASCII))
                 {
-                    if (r.ReadString() != Magic) return null;
+                    string magic = r.ReadString();
+                    bool v2 = magic == Magic;
+                    if (!v2 && magic != MagicV1) return null;
                     var map = new CoverageMap(r.ReadDouble(), r.ReadDouble());
                     if (Math.Abs(r.ReadDouble() - CellSize) > 1e-9) return null;
                     int n = r.ReadInt32();
@@ -246,6 +318,16 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                         byte[] counts = r.ReadBytes(TileCells * TileCells);
                         if (counts.Length != TileCells * TileCells) return null;
                         var tile = new Tile { Counts = counts };
+                        if (v2 && r.ReadBoolean())
+                        {
+                            tile.Quality = r.ReadBytes(TileCells * TileCells);
+                            if (tile.Quality.Length != TileCells * TileCells) return null;
+                            foreach (byte q in tile.Quality)
+                            {
+                                if (q == QualityWarn) map._warnCells++;
+                                else if (q == QualityAlarm) map._alarmCells++;
+                            }
+                        }
                         map._tiles[Pack(tx, ty)] = tile;
                         foreach (byte b in counts)
                         {
@@ -275,6 +357,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         private sealed class Tile
         {
             public byte[] Counts = new byte[TileCells * TileCells];
+            /// <summary>Sowing quality per cell, only for tiles sown with a planter monitor.</summary>
+            public byte[] Quality;
             public int Version;
         }
     }

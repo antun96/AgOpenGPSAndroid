@@ -57,6 +57,7 @@ Gumb **Legenda** (među gumbima karte desno) otvara malu karticu dolje lijevo s 
 - **Tanke sive crte**: ostali prohodi, jednu širinu priključka jedan od drugoga.
 - **Dvije tanke narančaste crte**: tehnološki trag, tragovi kotača prskalice.
 - **Zelena površina**: obrađeno. **Crvena**: obrađeno dvaput (preklop).
+- Uz nadzor sijačice: **žute trake** gdje je red sijačice upozoravao, **jarko crvene trake** gdje je red bio u alarmu (nije dobro posijano).
 - **Bijela strelica**: traktor (**Postavke → Vozilo → Slika vozila na karti** nudi i druge: traktor odozgo, traktor s priključkom u stvarnoj širini, navigacijsku oznaku, točku, klasični mali crveni traktor). **Bijela točka** ispred nje je mjesto kamo vas svjetlosna traka usmjerava.
 - **Okrugle oznake sa slovom**: oznake na parceli (kamen, mokro mjesto, stup...). Dodirnite oznaku da je vidite ili promijenite.
 - Tijekom snimanja: međa koja se vozi je **svijetloplava** (kutovi kao svijetloplave točke); linija koja se vozi je **crvenonarančasta** od A.
@@ -299,6 +300,20 @@ Ispod žutog ili crvenog svjetla razlog:
 Natpis iznad svjetala kaže što je spojeno: *Sijačica* ili *Žitna sijačica* (tada je svako svjetlo jedna sekcija), *Sijačica: simulacija* **žutom bojom** kad sijačica izvodi vlastiti test (nema prave sjetve ni zvuka alarma; statistika je ipak broji, korisno za probu u dvorištu) ili *Sijačica: nema veze*.
 
 Kad red postane crven tijekom sjetve, oglasi se kratki zvuk i zaslon pokaže koji red. Isključuje se u **Postavke → Zvučna upozorenja**. Žitna sijačica sa sekcijama na isti način pokazuje jedno svjetlo po sekciji.
+
+### Podaci sijačice na karti
+
+- Traka sa svjetlima u gornjem retku pokazuje prosjeke sijačice: zrna/ha, pojedinačno posijano i površinu dionice.
+- Ispod svakog svjetla: zrna/ha u tisućama (*20.6k*) i razmak, ili razlog narančasto kad red upozorava ili je u alarmu.
+- **Redovi se crtaju na karti**: dok je Rad uključen, obrađena traka crta se red po red u boji koju je red tada imao. Zeleni redovi izgledaju kao obično obrađeno tlo; **žuta** traka znači da je taj red ondje upozoravao, **jarko crvena** da je bio u alarmu. Poslije točno vidite gdje nedostaje sjemena. Boje se čuvaju s obrađenom površinom parcele.
+- Širina priključka dijeli se jednako na redove, zato kao priključak odaberite sijačicu (njezinu stvarnu radnu širinu).
+
+### Rad prati sijačicu
+
+Označite **Postavke → Nadzor sijačice → Rad prati sijačicu**: Rad se uključuje dok je sijačica **spuštena i u pokretu**, a isključuje kad je podignuta (uvrtine, cesta) ili stoji. Gumb Rad pokazuje *AUTO · prema sijačici*.
+
+- Ručni dodir gumba Rad zaustavlja AUTO (*ručno dok se sijačica ne podigne*) dok se sijačica ne podigne i ponovno spusti.
+- Bez poruke sa sijačice 3 s Rad ostaje kakav jest (*AUTO · nema signala sijačice*): izgubljena veza ga nikad ne prebacuje.
 
 ### Statistika sjetve
 

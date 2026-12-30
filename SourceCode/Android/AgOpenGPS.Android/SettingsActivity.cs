@@ -102,6 +102,7 @@ namespace AgOpenGPS.Droid
             s.PlanterRowSpacingCm = _planterSpacing.Text.Trim();
             s.PlanterTarget = _planterTarget.Text.Trim();
             s.StartWithPlanter = _startPlanter.Checked;
+            s.WorkFollowsPlanter = _workFollowsPlanter.Checked;
             s.NtripEnabled = _ntripEnabled.Checked;
             s.NtripHost = _host.Text.Trim();
             s.NtripPort = _port.Text.Trim();
@@ -191,6 +192,7 @@ namespace AgOpenGPS.Droid
             _planterSpacing.Text = s.PlanterRowSpacingCm;
             _planterTarget.Text = s.PlanterTarget;
             _startPlanter.Checked = s.StartWithPlanter;
+            _workFollowsPlanter.Checked = s.WorkFollowsPlanter;
             _ntripEnabled.Checked = s.NtripEnabled;
             _host.Text = s.NtripHost;
             _port.Text = s.NtripPort;
@@ -290,7 +292,7 @@ namespace AgOpenGPS.Droid
 
         // ---------------------------------------------------------------- planter monitor
 
-        private CheckBox _planterEnabled, _startPlanter;
+        private CheckBox _planterEnabled, _startPlanter, _workFollowsPlanter;
         private EditText _planterSpacing, _planterTarget;
         private TextView _planterDevice, _planterStatus;
         private PlanterScanner _scanner;
@@ -992,6 +994,9 @@ namespace AgOpenGPS.Droid
             _planterStatus = Ui.Hint(this, "");
             page.AddView(_planterStatus);
             page.AddView(Ui.Hint(this, Tr.T("The planter is remembered and connected again by itself. A short sound when a row turns red can be switched off under Sound alerts.")));
+            _workFollowsPlanter = new CheckBox(this) { Text = Tr.T("Work follows the planter") };
+            page.AddView(_workFollowsPlanter);
+            page.AddView(Ui.Hint(this, Tr.T("Work switches on while the planter is lowered and moving, and off when it is raised or standing. Tapping Work by hand pauses this until the planter is raised and lowered again. Without a message from the planter, Work stays as it is.")));
             page.AddView(Ui.Heading(this, Tr.T("Planting statistics")));
             _planterSpacing = Ui.Field(this, page, Tr.T("Row spacing, cm (seed drill: section width; empty = from the planter, else 70)"), InputTypes.ClassNumber | InputTypes.NumberFlagDecimal);
             _planterTarget = Ui.Field(this, page, Tr.T("Target seeds per hectare (empty = none: rows are compared with each other)"), InputTypes.ClassNumber);

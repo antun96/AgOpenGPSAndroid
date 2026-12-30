@@ -176,6 +176,9 @@ namespace AgOpenGPS.Mobile.Core
 
         public bool Connected { get { lock (_lock) return _connected; } }
 
+        /// <summary>Every status message that could be read (raised on the Bluetooth thread, outside the lock).</summary>
+        public event Action<PlanterStatus> StatusReceived;
+
         /// <summary>Planting statistics, fed with every status message.</summary>
         public PlanterStats Stats { get; } = new PlanterStats();
 
@@ -212,6 +215,7 @@ namespace AgOpenGPS.Mobile.Core
                     else if (!red) _alarmed.Remove(i);
                 }
             }
+            StatusReceived?.Invoke(s);
             return true;
         }
 

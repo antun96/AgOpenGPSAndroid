@@ -57,6 +57,7 @@ The **Legend** button (in the map buttons on the right) opens a small card at th
 - **Thin grey lines**: the other passes, one implement width apart.
 - **Two thin orange lines**: a tramline, the sprayer's wheel tracks.
 - **Green area**: worked ground. **Red**: worked twice (overlap).
+- With a planter monitor: **yellow strips** where a planter row warned, **strong red strips** where a row was in alarm (not sown properly).
 - **White arrow**: the tractor (**Settings → Vehicle → Vehicle picture** offers others: a tractor from above, a tractor with its implement at true width, a navigation chevron, a dot, a classic small red tractor). The **white dot** ahead of it is where the lightbar steers you.
 - **Round pins with a letter**: field markers (stone, wet spot, pole...). Tap one to see or change it.
 - While recording: the boundary being driven is **light blue** (corners as light blue dots); a line being driven is **red-orange** from A.
@@ -299,6 +300,20 @@ Under a yellow or red light the reason:
 The caption above the lights says what is connected: *Planter* or *Seed drill* (then each light is a section), *Planter: simulation* in **yellow** when the planter runs its own test (no real sowing, no alarm sound; the statistics still count it, handy for a test in the yard), or *Planter: no connection*.
 
 When a row turns red while sowing, a short sound plays and the screen says which row. Switch it off in **Settings → Sound alerts**. A seed drill with sections shows one light per section the same way.
+
+### Planter details on the map
+
+- The strip with the lights shows the planter's averages in its top line: seeds/ha, singulation and the trip area.
+- Under each light: seeds/ha in thousands (*20.6k*) and the spacing, or the reason in orange when the row warns or alarms.
+- **The rows are painted on the map**: while Work is on, the worked strip is drawn row by row in the colour each row had. Green rows look like any worked ground; a **yellow** strip means that row warned there, a **strong red** strip that it was in alarm. Afterwards you see exactly where seed is missing. The colours are kept with the field's worked area.
+- The implement width is split evenly into the rows, so choose the planter as the implement (its real working width).
+
+### Work follows the planter
+
+Tick **Settings → Planter monitor → Work follows the planter**: Work switches on while the planter is **lowered and moving**, and off when it is raised (headland, road) or standing. The Work button shows *AUTO · from the planter*.
+
+- Tap Work by hand and AUTO pauses (*by hand until the planter is raised*) until the planter has been raised and lowered again.
+- Without a message from the planter for 3 s, Work stays as it is (*AUTO · no planter signal*): a lost connection never switches it.
 
 ### Planting statistics
 

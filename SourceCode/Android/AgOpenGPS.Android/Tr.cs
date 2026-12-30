@@ -941,6 +941,16 @@ namespace AgOpenGPS.Droid
             ["Only the planter: big row cards and the statistics, no map, no receiver needed. Open it from ☰ Menu on the driving screen."] = "Samo sijačica: velike kartice redova i statistika, bez karte, prijemnik nije potreban. Otvara se iz ☰ Izbornik na zaslonu za vožnju.",
             ["Open the app with the planter screen"] = "Otvori aplikaciju sa zaslonom sijačice",
             ["Open the planter screen"] = "Otvori zaslon sijačice",
+            // Work follows the planter, planter rows on the map
+            ["AUTO · from the planter"] = "AUTO · prema sijačici",
+            ["AUTO · no planter signal"] = "AUTO · nema signala sijačice",
+            ["by hand until the planter is raised"] = "ručno dok se sijačica ne podigne",
+            ["Work follows the planter"] = "Rad prati sijačicu",
+            ["Work switches on while the planter is lowered and moving, and off when it is raised or standing. Tapping Work by hand pauses this until the planter is raised and lowered again. Without a message from the planter, Work stays as it is."] = "Rad se uključuje dok je sijačica spuštena i u pokretu, a isključuje kad je podignuta ili stoji. Ručni dodir gumba Rad to zaustavlja dok se sijačica ne podigne i ponovno spusti. Bez poruke sa sijačice Rad ostaje kakav jest.",
+            ["Planter row warned (yellow)"] = "Red sijačice upozoravao (žuto)",
+            ["Planter row in alarm: not sown properly"] = "Red sijačice u alarmu: nije dobro posijano",
+            ["On the map: {0} not sown properly (red), {1} with warnings (yellow)"] = "Na karti: {0} nije dobro posijano (crveno), {1} s upozorenjima (žuto)",
+            ["{0} /ha · {1} · {2}"] = "{0} /ha · {1} · {2}",
 };
     }
 }

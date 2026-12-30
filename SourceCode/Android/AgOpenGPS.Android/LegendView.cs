@@ -13,7 +13,7 @@ namespace AgOpenGPS.Droid
     /// <summary>The kinds of things the map can show, for the legend.</summary>
     public enum MapSymbol
     {
-        Boundary, Headland, Obstacle, RefLine, CurrentPass, OtherPasses, Tramline, Worked, Overlap,
+        Boundary, Headland, Obstacle, RefLine, CurrentPass, OtherPasses, Tramline, Worked, Overlap, RowWarn, RowAlarm,
         Tractor, Goal, Marker, BoundaryRecording, LineRecording, EditCorner,
     }
 
@@ -84,6 +84,8 @@ namespace AgOpenGPS.Droid
             if (s.Tramlines.Count > 0) list.Add(MapSymbol.Tramline);
             if (s.WorkedSquareMeters > 0) list.Add(MapSymbol.Worked);
             if (s.OverlapSquareMeters > 0.5) list.Add(MapSymbol.Overlap);
+            if (s.RowWarnSquareMeters > 0) list.Add(MapSymbol.RowWarn);
+            if (s.RowAlarmSquareMeters > 0) list.Add(MapSymbol.RowAlarm);
             if (s.Vehicle.HasValue) list.Add(MapSymbol.Tractor);
             if (s.Steer != null) list.Add(MapSymbol.Goal);
             if (markers > 0) list.Add(MapSymbol.Marker);
@@ -106,6 +108,8 @@ namespace AgOpenGPS.Droid
                 case MapSymbol.Tramline: return Tr.T("Tramline (wheel tracks)");
                 case MapSymbol.Worked: return Tr.T("Worked");
                 case MapSymbol.Overlap: return Tr.T("Worked twice");
+                case MapSymbol.RowWarn: return Tr.T("Planter row warned (yellow)");
+                case MapSymbol.RowAlarm: return Tr.T("Planter row in alarm: not sown properly");
                 case MapSymbol.Tractor: return Tr.T("Tractor");
                 case MapSymbol.Goal: return Tr.T("Steering goal point");
                 case MapSymbol.Marker: return Tr.T("Field marker");
@@ -183,6 +187,8 @@ namespace AgOpenGPS.Droid
                         break;
                     case MapSymbol.Worked: canvas.DrawRect(4 * d, 5 * d, w - 4 * d, h - 5 * d, Fill(Color.Argb(200, 102, 187, 106))); break;
                     case MapSymbol.Overlap: canvas.DrawRect(4 * d, 5 * d, w - 4 * d, h - 5 * d, Fill(Color.Argb(220, 239, 83, 80))); break;
+                    case MapSymbol.RowWarn: canvas.DrawRect(4 * d, 5 * d, w - 4 * d, h - 5 * d, Fill(new Color(GuidanceView.RowWarn))); break;
+                    case MapSymbol.RowAlarm: canvas.DrawRect(4 * d, 5 * d, w - 4 * d, h - 5 * d, Fill(new Color(GuidanceView.RowAlarm))); break;
                     case MapSymbol.Tractor:
                         using (var path = new Path())
                         {

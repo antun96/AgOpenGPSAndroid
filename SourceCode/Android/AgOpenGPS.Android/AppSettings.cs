@@ -21,6 +21,7 @@ namespace AgOpenGPS.Droid
             PlanterRowSpacingCm = Str("planter.spacing", "");
             PlanterTarget = Str("planter.target", "");
             StartWithPlanter = Bool("start.planter", false);
+            WorkFollowsPlanter = Bool("planter.autowork", false);
             NtripEnabled = Bool("ntrip.enabled", false);
             NtripHost = Str("ntrip.host", "");
             NtripPort = Str("ntrip.port", "2101");
@@ -153,6 +154,8 @@ namespace AgOpenGPS.Droid
         public string PlanterRowSpacingCm, PlanterTarget;
         /// <summary>Open the app on the planter screen (no map) instead of the driving screen.</summary>
         public bool StartWithPlanter;
+        /// <summary>Work on while the planter is lowered and moving, off when not.</summary>
+        public bool WorkFollowsPlanter;
         public bool AutoConnect;
         public bool NtripEnabled;
         public string NtripHost, NtripPort, NtripMount, NtripUser, NtripPassword, NtripGgaSeconds;
@@ -358,6 +361,7 @@ namespace AgOpenGPS.Droid
                 .PutString("planter.spacing", PlanterRowSpacingCm ?? "")
                 .PutString("planter.target", PlanterTarget ?? "")
                 .PutBoolean("start.planter", StartWithPlanter)
+                .PutBoolean("planter.autowork", WorkFollowsPlanter)
                 .PutBoolean("ntrip.enabled", NtripEnabled)
                 .PutString("ntrip.host", NtripHost)
                 .PutString("ntrip.port", NtripPort)
