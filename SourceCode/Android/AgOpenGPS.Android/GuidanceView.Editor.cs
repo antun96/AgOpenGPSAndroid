@@ -168,16 +168,24 @@ namespace AgOpenGPS.Droid
         private bool ScreenToEditor(float sx, float sy, out GeoPoint p)
         {
             p = default;
-            LocalPlane draw = _lastPlane;
-            if (draw == null || _editor == null) return false;
+            if (_editor == null || !ScreenToGround(sx, sy, out GeoPoint g)) return false;
+            _lastPlane.ToWgs84(g, out double lat, out double lon);
+            p = _editor.Plane.ToLocal(lat, lon);
+            return true;
+        }
+
+        /// <summary>A screen point to the draw plane (metres), through the tilt and rotation of the last frame.</summary>
+        private bool ScreenToGround(float sx, float sy, out GeoPoint p)
+        {
+            p = default;
+            if (_lastPlane == null || _lastScale <= 0) return false;
             double fx = sx, fy = sy;
             MapPerspective persp = _lastPersp;
             if (persp != null && !persp.IsFlat && !persp.ToFlat(sx, sy, out fx, out fy)) return false;
             double right = (fx - _frameCx) / _lastScale, forward = (_frameCy - fy) / _lastScale;
             double de = right * _frameCos + forward * _frameSin;
             double dn = forward * _frameCos - right * _frameSin;
-            draw.ToWgs84(new GeoPoint(_lastCentre.Northing + dn, _lastCentre.Easting + de), out double lat, out double lon);
-            p = _editor.Plane.ToLocal(lat, lon);
+            p = new GeoPoint(_lastCentre.Northing + dn, _lastCentre.Easting + de);
             return true;
         }
 

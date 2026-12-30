@@ -33,7 +33,7 @@ Up to version 0.14 the app was called *AgOpenGPS*. Centriranje installs as a new
 - **Badge** (top left): **RTK Fix** green = centimetre accuracy, **RTK Float** orange = about 30 cm, **GPS** = 1–2 m.
 - **Lightbar** (top): the lit segments show which way and how much to steer. Only the centre lit = on course.
 - **◀ 12 cm**: you are 12 cm right of the line, steer left. Green under 5 cm, yellow under 15 cm, red above.
-- **Map**: pinch or **+ / −** to zoom, drag to look around. **Field** shows the whole field. After you moved the map, an orange **Follow** button appears: it returns to the tractor.
+- **Map**: pinch or **+ / −** to zoom (the spot between your fingers stays under them), drag to look around; a quick flick lets the map glide on. **Field** shows the whole field. After you moved the map, an orange **Follow** button appears: it returns to the tractor.
 - **3D**: tilts the map so you see far ahead (press again for more, then **2D** for flat). Or slide two fingers up or down.
 - **Compass** (round button, red needle = north): tap for north up, tap again to turn with the tractor. Twisting two fingers turns the map by hand.
 - Right panel, tab **Drive**: **Work**, the statistics, **Nudge**, **Jobs...**, and which field and line are in use.

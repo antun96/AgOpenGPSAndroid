@@ -174,7 +174,6 @@ namespace AgOpenGPS.Droid
             _tilt = Math.Max(0, Math.Min(MapPerspective.MaxTiltDegrees, _tilt + degrees));
             Invalidate();
         }
-        private ScaleGestureDetector _pinch;
         private GestureDetector _gestures;
 
         // The camera of the last frame, for turning finger movements into metres.
@@ -247,41 +246,72 @@ namespace AgOpenGPS.Droid
 
         private void SetUpGestures(Context context)
         {
-            _pinch = new ScaleGestureDetector(context, new PinchListener(this));
             _gestures = new GestureDetector(context, new PanListener(this));
         }
 
-        private enum TwoFinger { Undecided, Rotate, Tilt, Zoom }
+        private enum TwoFinger { Undecided, Tilt, Free }
         private TwoFinger _twoFinger;
-        private double _startAngle, _lastAngle, _startSpan;
-        private float _startMidY, _lastMidY;
+        private double _startAngle, _lastAngle, _startSpan, _lastSpan;
+        private float _startMidY, _lastMidX, _lastMidY;
+        private bool _rotating, _rebase;
+
+        // A second finger touched during this gesture: the map does not pan with one finger again until
+        // all fingers are up, so lifting the fingers one after the other does not throw the map sideways.
+        private bool _multiTouch;
 
         public override bool OnTouchEvent(MotionEvent e)
         {
             if (EditorTouch(e)) return true;
-            _pinch.OnTouchEvent(e);
+            MotionEventActions action = e.ActionMasked;
+            if (action == MotionEventActions.Down)
+            {
+                _multiTouch = false;
+                _flingId++; // a touch stops a gliding map
+            }
+            if (action == MotionEventActions.PointerDown && !_multiTouch)
+            {
+                _multiTouch = true;
+                // End the one-finger gesture (pan, long press, tap) that the first finger began.
+                MotionEvent cancel = MotionEvent.Obtain(e);
+                cancel.Action = MotionEventActions.Cancel;
+                _gestures.OnTouchEvent(cancel);
+                cancel.Recycle();
+            }
             if (e.PointerCount >= 2) TwoFingers(e);
-            else if (!_pinch.IsInProgress) _gestures.OnTouchEvent(e);
+            else if (!_multiTouch) _gestures.OnTouchEvent(e);
+            if (action == MotionEventActions.Up || action == MotionEventActions.Cancel) _multiTouch = false;
             return true;
         }
 
         /// <summary>
-        /// Two fingers: twist to rotate the map, slide both up or down to tilt it, pinch to zoom.
-        /// The first clear movement decides, so a pinch does not also turn the map.
+        /// Two fingers, like a phone map: pinch zooms around the point between the fingers, moving
+        /// them pans, a clear twist (20 degrees) turns the map while zoom goes on. Sliding both fingers
+        /// up or down without pinching tilts it.
         /// </summary>
         private void TwoFingers(MotionEvent e)
         {
+            MotionEventActions action = e.ActionMasked;
             float x0 = e.GetX(0), y0 = e.GetY(0), x1 = e.GetX(1), y1 = e.GetY(1);
             double angle = Math.Atan2(y1 - y0, x1 - x0) * 180.0 / Math.PI;
-            double span = Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
-            float midY = (y0 + y1) / 2;
-            MotionEventActions action = e.ActionMasked;
+            double span = Math.Max(1, Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)));
+            float midX = (x0 + x1) / 2, midY = (y0 + y1) / 2;
             if (action == MotionEventActions.PointerDown)
             {
                 _twoFinger = TwoFinger.Undecided;
-                _startAngle = _lastAngle = angle;
-                _startSpan = Math.Max(1, span);
-                _startMidY = _lastMidY = midY;
+                _rotating = false;
+                _startAngle = angle;
+                _startSpan = span;
+                _startMidY = midY;
+                _rebase = true;
+            }
+            // A finger joined or left: carry on from where the fingers are now, without a jump.
+            if (action == MotionEventActions.PointerUp || action == MotionEventActions.PointerDown || _rebase)
+            {
+                _rebase = action == MotionEventActions.PointerUp; // the next move has other fingers
+                _lastAngle = angle;
+                _lastSpan = span;
+                _lastMidX = midX;
+                _lastMidY = midY;
                 return;
             }
             if (action != MotionEventActions.Move) return;
@@ -291,17 +321,103 @@ namespace AgOpenGPS.Droid
                 double turned = Math.Abs(LocalPlane.AngleDiff(angle, _startAngle));
                 double stretched = Math.Abs(span / _startSpan - 1);
                 float slid = Math.Abs(midY - _startMidY);
-                if (turned > 10) _twoFinger = TwoFinger.Rotate;
-                else if (stretched > 0.15) _twoFinger = TwoFinger.Zoom;
-                else if (slid > 40 * _density && turned < 6 && stretched < 0.1) _twoFinger = TwoFinger.Tilt;
-                _lastAngle = angle;
-                _lastMidY = midY;
+                if (slid > 20 * _density && turned < 8 && stretched < 0.08)
+                {
+                    _twoFinger = TwoFinger.Tilt;
+                    _lastMidY = _startMidY; // the slide so far counts too: no dead start
+                }
+                else if (stretched > 0.04 || turned > 6 || Math.Abs(midX - _lastMidX) > 12 * _density)
+                {
+                    _twoFinger = TwoFinger.Free;
+                    _lastSpan = _startSpan; // the pinch so far counts too
+                }
+            }
+
+            if (_twoFinger == TwoFinger.Tilt)
+            {
+                TiltBy((_lastMidY - midY) / _density * 0.25); // slide up = lean back
+            }
+            else if (_twoFinger == TwoFinger.Free)
+            {
+                ZoomAt(midX, midY, span / _lastSpan);
+                if (!_rotating && Math.Abs(LocalPlane.AngleDiff(angle, _startAngle)) > 20) _rotating = true;
+                if (_rotating) RotateAt(midX, midY, -LocalPlane.AngleDiff(angle, _lastAngle));
+                // Moving both fingers moves the map (not while it follows the tractor: that keeps the tractor).
+                if (!_follow) Pan(midX, midY, _lastMidX - midX, _lastMidY - midY);
+            }
+            _lastAngle = angle;
+            _lastSpan = span;
+            _lastMidX = midX;
+            _lastMidY = midY;
+        }
+
+        /// <summary>Zooms keeping the ground under (sx, sy) where it is (around the tractor while following).</summary>
+        private void ZoomAt(float sx, float sy, double factor)
+        {
+            if (factor <= 0 || Math.Abs(factor - 1) < 1e-4) return;
+            if (_follow || _lastPlane == null || double.IsNaN(_camLat) || !ScreenToGround(sx, sy, out GeoPoint g))
+            {
+                ZoomBy(factor);
                 return;
             }
-            if (_twoFinger == TwoFinger.Rotate) RotateBy(-LocalPlane.AngleDiff(angle, _lastAngle));
-            else if (_twoFinger == TwoFinger.Tilt) TiltBy((_lastMidY - midY) / _density * 0.25); // slide up = lean back
-            _lastAngle = angle;
-            _lastMidY = midY;
+            // Keep within the zoom limits, so the point under the fingers really stays put.
+            double before = _zoom;
+            ZoomBy(factor);
+            if (_snap != null) _zoom = Math.Max(MinViewMeters / BaseViewMeters(_snap), Math.Min(MaxViewMeters / BaseViewMeters(_snap), _zoom));
+            double k = before / _zoom; // the real factor
+            GeoPoint c = _lastPlane.ToLocal(_camLat, _camLon);
+            var moved = new GeoPoint(g.Northing + (c.Northing - g.Northing) / k, g.Easting + (c.Easting - g.Easting) / k);
+            _lastPlane.ToWgs84(moved, out _camLat, out _camLon);
+            _lastCentre = moved;
+            _lastScale = (float)(_lastScale * k);
+        }
+
+        /// <summary>Turns the map by <paramref name="degrees"/> around the point (sx, sy) (around the tractor while following).</summary>
+        private void RotateAt(float sx, float sy, double degrees)
+        {
+            if (Math.Abs(degrees) < 1e-6) return;
+            if (_follow || _lastPlane == null || double.IsNaN(_camLat) || !ScreenToGround(sx, sy, out GeoPoint g))
+            {
+                RotateBy(degrees);
+                return;
+            }
+            GeoPoint c = _lastPlane.ToLocal(_camLat, _camLon);
+            // "Up" turns by the angle; the ground point keeps its place on the screen when the centre's
+            // offset from it turns the same way (a bearing turned clockwise by the angle).
+            double a = degrees * Math.PI / 180;
+            double de = c.Easting - g.Easting, dn = c.Northing - g.Northing;
+            var moved = new GeoPoint(g.Northing - de * Math.Sin(a) + dn * Math.Cos(a), g.Easting + de * Math.Cos(a) + dn * Math.Sin(a));
+            _lastPlane.ToWgs84(moved, out _camLat, out _camLon);
+            _lastCentre = moved;
+            RotateBy(degrees);
+            // Until the next frame is drawn, further finger moves use the new rotation.
+            double h = _camRotation * Math.PI / 180;
+            _frameSin = Math.Sin(h);
+            _frameCos = Math.Cos(h);
+        }
+
+        // ---------------------------------------------------------------- fling: the map glides on
+
+        private int _flingId;
+
+        private void StartFling(float x, float y, float vx, float vy)
+        {
+            if (_follow || Editor != null) return;
+            int id = ++_flingId;
+            long last = Java.Lang.JavaSystem.NanoTime();
+            void Step()
+            {
+                if (id != _flingId) return;
+                long now = Java.Lang.JavaSystem.NanoTime();
+                float dt = Math.Min(0.05f, (now - last) / 1e9f);
+                last = now;
+                Pan(x, y, -vx * dt, -vy * dt);
+                float decay = (float)Math.Exp(-4.0 * dt); // about a second to stop
+                vx *= decay;
+                vy *= decay;
+                if (vx * vx + vy * vy > 40 * 40 * _density * _density) PostOnAnimation(new Java.Lang.Runnable(Step));
+            }
+            PostOnAnimation(new Java.Lang.Runnable(Step));
         }
 
         /// <summary>Moves the map with the finger. Leaves "follow" and keeps the current rotation, so it holds still.</summary>
@@ -337,23 +453,17 @@ namespace AgOpenGPS.Droid
             Invalidate();
         }
 
-        private sealed class PinchListener : ScaleGestureDetector.SimpleOnScaleGestureListener
-        {
-            private readonly GuidanceView _v;
-            public PinchListener(GuidanceView v) { _v = v; }
-            public override bool OnScale(ScaleGestureDetector detector)
-            {
-                if (_v._twoFinger == TwoFinger.Rotate || _v._twoFinger == TwoFinger.Tilt) return true;
-                _v.ZoomBy(detector.ScaleFactor);
-                return true;
-            }
-        }
-
         private sealed class PanListener : GestureDetector.SimpleOnGestureListener
         {
             private readonly GuidanceView _v;
             public PanListener(GuidanceView v) { _v = v; }
             public override bool OnDown(MotionEvent e) => true;
+            public override bool OnFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY)
+            {
+                _v.StartFling(e2.GetX(), e2.GetY(), velocityX, velocityY);
+                return true;
+            }
+
             public override bool OnScroll(MotionEvent e1, MotionEvent e2, float distanceX, float distanceY)
             {
                 _v.Pan(e2.GetX(), e2.GetY(), distanceX, distanceY);

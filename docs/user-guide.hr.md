@@ -33,7 +33,7 @@ Do inačice 0.14 aplikacija se zvala *AgOpenGPS*. Centriranje se instalira kao n
 - **Oznaka** (gore lijevo): **RTK Fix** zeleno = centimetarska točnost, **RTK Float** narančasto = oko 30 cm, **GPS** = 1–2 m.
 - **Svjetlosna traka** (gore): upaljena polja pokazuju na koju stranu i koliko upravljati. Upaljena samo sredina = na smjeru.
 - **◀ 12 cm**: 12 cm ste desno od linije, upravljajte lijevo. Zeleno ispod 5 cm, žuto ispod 15 cm, crveno iznad.
-- **Karta**: dva prsta ili **+ / −** za povećanje, povlačenje za pomicanje. **Parcela** prikazuje cijelu parcelu. Kad pomaknete kartu, pojavi se narančasti gumb **Prati**: vraća na traktor.
+- **Karta**: dva prsta ili **+ / −** za povećanje (mjesto između prstiju ostaje pod njima), povlačenje za pomicanje; brzi potez pusti kartu da još malo klizi. **Parcela** prikazuje cijelu parcelu. Kad pomaknete kartu, pojavi se narančasti gumb **Prati**: vraća na traktor.
 - **3D**: naginje kartu pa vidite daleko naprijed (ponovno za više, zatim **2D** za ravno). Ili povucite dva prsta gore ili dolje.
 - **Kompas** (okrugli gumb, crvena igla = sjever): dodir za sjever gore, ponovni dodir da se karta okreće s traktorom. Okretanjem dva prsta kartu okrećete rukom.
 - Desna ploča, kartica **Vožnja**: **Rad**, statistika, **Pomak**, **Poslovi...** te koja su parcela i linija u uporabi.
