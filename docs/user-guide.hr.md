@@ -40,7 +40,7 @@ Do inačice 0.14 aplikacija se zvala *AgOpenGPS*. Centriranje se instalira kao n
 - Kartica **Parcela**: odabir parcele, snimanje međe (**Kut** i **Poništi** u načinu kutova), crtanje i uređivanje međe na karti.
 - Kartica **Linije**: **Ravna** ili **Krivulja**, **A** i **B** te spremljene **Linije...**.
 - Snimanje međe ili linije samo otvara svoju karticu; kad završi, vraćate se na **Vožnja**.
-- **☰ Izbornik** (gore desno): **Evidencija**, **Postavke** i **Pomoć**.
+- **☰ Izbornik** (gore desno): **Evidencija**, **Postavke**, **Pomoć** i **O aplikaciji** (inačica, slobodna licenca, zasluge).
 - **Izlaz iz aplikacije**: s **Početnim zaslonom** veza radi dalje u pozadini (uz obavijest). Povlačenjem aplikacije iz nedavnih aplikacija ili s **Odspoji** ona završava.
 
 ## Što prikazuje karta

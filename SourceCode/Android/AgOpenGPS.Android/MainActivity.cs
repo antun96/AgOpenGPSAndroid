@@ -1462,8 +1462,10 @@ namespace AgOpenGPS.Droid
                 menu.Menu.Add(0, 1, 0, Tr.T("Records"));
                 menu.Menu.Add(0, 2, 1, Tr.T("Settings"));
                 menu.Menu.Add(0, 3, 2, Tr.T("Help"));
+                menu.Menu.Add(0, 4, 3, Tr.T("About"));
                 menu.MenuItemClick += (s, e) =>
                 {
+                    if (e.Item.ItemId == 4) { AboutDialog.Show(this); return; }
                     Type screen = e.Item.ItemId == 1 ? typeof(RecordsActivity) : e.Item.ItemId == 2 ? typeof(SettingsActivity) : typeof(HelpActivity);
                     StartActivity(new Intent(this, screen));
                 };

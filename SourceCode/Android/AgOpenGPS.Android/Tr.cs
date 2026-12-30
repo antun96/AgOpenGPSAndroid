@@ -792,6 +792,17 @@ namespace AgOpenGPS.Droid
             ["Folder: {0}. The last automatic backup failed: {1}"] = "Mapa: {0}. Zadnja automatska kopija nije uspjela: {1}",
             ["Folder: {0}. No automatic backup yet."] = "Mapa: {0}. Još nema automatske kopije.",
             ["Folder: {0}. Last automatic backup: {1}"] = "Mapa: {0}. Zadnja automatska kopija: {1}",
+            // About
+            ["About"] = "O aplikaciji",
+            ["GPS guidance for tractors on an Android tablet. Centring the tractor on the line is what it does: hence the name."] = "GPS navigacija za traktore na Android tabletu. Centrira traktor na liniju: otuda i ime.",
+            ["Free and open source"] = "Besplatno i otvorenog koda",
+            ["Apache License 2.0: anyone may use, copy, change and share it, also for money, free of charge. Keep the licence and the credits below with it."] = "Apache licenca 2.0: svatko je smije besplatno koristiti, kopirati, mijenjati i dijeliti, i za novac. Uz nju treba sačuvati licencu i zasluge navedene ispod.",
+            ["Credits"] = "Zasluge",
+            ["Inspired by the AgOpenGPS project (agopengps-official/AgOpenGPS), and compatible with its modules and AgIO. The NTRIP client (AgLibrary.Ntrip) is from AgOpenGPS, by its contributors, under the Apache License 2.0."] = "Nadahnuto projektom AgOpenGPS (agopengps-official/AgOpenGPS) i kompatibilno s njegovim modulima i AgIO. NTRIP klijent (AgLibrary.Ntrip) je iz AgOpenGPS-a, djelo njegovih suradnika, pod Apache licencom 2.0.",
+            ["Map imagery: {0}"] = "Satelitske snimke: {0}",
+            ["Source code: github.com/antun96/AgOpenGPSAndroid"] = "Izvorni kod: github.com/antun96/AgOpenGPSAndroid",
+            ["Version {0}"] = "Inačica {0}",
+            ["Licence text"] = "Tekst licence",
 };
     }
 }

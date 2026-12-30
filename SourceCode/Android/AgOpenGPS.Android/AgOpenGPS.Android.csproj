@@ -8,8 +8,8 @@
     <RootNamespace>AgOpenGPS.Droid</RootNamespace>
     <ApplicationId>hr.centriranje.app</ApplicationId>
     <ApplicationTitle>Centriranje</ApplicationTitle>
-    <ApplicationVersion>50</ApplicationVersion>
-    <ApplicationDisplayVersion>0.16.3</ApplicationDisplayVersion>
+    <ApplicationVersion>51</ApplicationVersion>
+    <ApplicationDisplayVersion>0.16.4</ApplicationDisplayVersion>
     <!-- One APK for ARM tablets (most) and x86_64 (Chromebooks, emulators). -->
     <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
@@ -24,6 +24,7 @@
     <AndroidAsset Include="..\..\..\docs\user-guide.en.md" Link="Assets\user-guide.en.md" />
     <AndroidAsset Include="..\..\..\docs\user-guide.hr.md" Link="Assets\user-guide.hr.md" />
     <AndroidAsset Include="..\..\..\docs\help-images\*.png" Link="Assets\help-images\%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\..\..\LICENSE" Link="Assets\LICENSE.txt" />
   </ItemGroup>
 
   <!-- Release builds are signed with the app's own key when signing/ is present (never committed:
