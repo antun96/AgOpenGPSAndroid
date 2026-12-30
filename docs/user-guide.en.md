@@ -300,6 +300,34 @@ The caption above the lights says what is connected: *Planter* or *Seed drill* (
 
 When a row turns red while sowing, a short sound plays and the screen says which row. Switch it off in **Settings → Sound alerts**. A seed drill with sections shows one light per section the same way.
 
+### Planting statistics
+
+Tap the row lights (or **Statistics ▸**): a card opens at the right of the map, the map stays visible. ✕ closes it.
+
+- **Seeds/ha**: the average of all rows, and the target if you set one.
+- **Singulation**: the share of seeds placed one by one (100 % minus misses and doubles).
+- **Sown (trip)**: the area sown since you last pressed **Reset trip**, and the planter's own total.
+- **Work rate**: hectares per hour at the current speed.
+- Below, one line per row: spacing, seeds/ha, misses and doubles.
+
+The figures are averages over the last 100 m of each row, so they are steady. **Orange** means that row is more than 10 % off the target (or off the other rows when there is no target), or has more than 5 % misses or doubles.
+
+Set up once in **Settings → Planter monitor**:
+
+- **Row spacing** in cm (for a seed drill: the section width). Empty = the planter's own value, else 70 cm.
+- **Target seeds per hectare**, optional.
+
+### Planter screen (no map)
+
+When you only want to watch the planter, for example on a tractor without the GPS receiver: **☰ Menu → Planter screen (no map)**, or **Settings → Planter monitor → Open the planter screen**.
+
+- One big card per row with its colour, the reason, seeds/ha, spacing, misses and doubles.
+- Below: average seeds/ha, singulation, speed and the trip area.
+- Speed, distance and area come from the planter's own sensor, so **no receiver is needed**.
+- The same alarm sound and message as on the driving screen.
+- **Map** goes to the driving screen, **Reset trip** starts the trip area again from 0.
+- Tick **Open the app with the planter screen** to start the app on this screen every time.
+
 ## Sound alerts
 
 **Settings → Sound alerts**: field edge ahead, left the field, RTK Fix lost and back, corrections stopped, connection lost, off the line. Each sounds once per event, also with the tablet on silent. **Test sound** checks the volume.

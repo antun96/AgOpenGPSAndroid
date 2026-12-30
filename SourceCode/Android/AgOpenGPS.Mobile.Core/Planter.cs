@@ -176,6 +176,9 @@ namespace AgOpenGPS.Mobile.Core
 
         public bool Connected { get { lock (_lock) return _connected; } }
 
+        /// <summary>Planting statistics, fed with every status message.</summary>
+        public PlanterStats Stats { get; } = new PlanterStats();
+
         /// <summary>The link went up or down. Down forgets the last message.</summary>
         public void SetConnected(bool connected)
         {
@@ -186,6 +189,7 @@ namespace AgOpenGPS.Mobile.Core
                 {
                     _last = null;
                     _alarmed.Clear();
+                    Stats.Clear();
                 }
             }
         }
@@ -195,6 +199,7 @@ namespace AgOpenGPS.Mobile.Core
         {
             PlanterStatus s = PlanterStatus.Parse(data, utc);
             if (s == null) return false;
+            Stats.Add(s);
             lock (_lock)
             {
                 _last = s;

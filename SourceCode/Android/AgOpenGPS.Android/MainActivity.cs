@@ -62,6 +62,9 @@ namespace AgOpenGPS.Droid
         private Button _implementButton;
         private HorizontalScrollView _simScroll;
         private RowLightsView _rowLights;
+        private PlanterStatsPanel _planterStats;
+        private ScrollView _planterStatsBox;
+        private static bool _planterStatsOpen; // kept while the app runs
         private ScrollView _panelScroll;
         private Button _followButton, _tiltButton;
         private CompassView _compass;
@@ -106,6 +109,7 @@ namespace AgOpenGPS.Droid
         protected override void OnPause()
         {
             _refreshing = false;
+            AppState.SavePlanterTrip();
             base.OnPause();
         }
 
@@ -1414,7 +1418,11 @@ namespace AgOpenGPS.Droid
         {
             bool on = AppState.Settings.PlanterEnabled;
             _rowLights.Visibility = on ? ViewStates.Visible : ViewStates.Gone;
-            if (!on) return;
+            if (!on)
+            {
+                _planterStatsBox.Visibility = ViewStates.Gone;
+                return;
+            }
             DateTime now = DateTime.UtcNow;
             PlanterStatus last = AppState.Planter.Last;
             bool fresh = AppState.Planter.Fresh(now);
@@ -1422,7 +1430,10 @@ namespace AgOpenGPS.Droid
                 : !fresh ? Tr.T("Planter: no connection")
                 : last.Simulation ? Tr.T("Planter: simulation")
                 : last.ImplementType == 2 ? Tr.T("Seed drill") : Tr.T("Planter");
+            _rowLights.ButtonText = Tr.T(_planterStatsOpen ? "Statistics ◂" : "Statistics ▸");
             _rowLights.Show(AppState.Planter.Lights(now), caption);
+            _planterStatsBox.Visibility = _planterStatsOpen ? ViewStates.Visible : ViewStates.Gone;
+            if (_planterStatsOpen) _planterStats.Show(AppState.PlanterSummary(), fresh);
             // Above the simulator bar while it shows.
             var lp = (FrameLayout.LayoutParams)_rowLights.LayoutParameters;
             int bottom = _simScroll.Visibility == ViewStates.Visible ? Dp(100) : Dp(30);
@@ -1539,9 +1550,11 @@ namespace AgOpenGPS.Droid
                 menu.Menu.Add(0, 2, 1, Tr.T("Settings"));
                 menu.Menu.Add(0, 3, 2, Tr.T("Help"));
                 menu.Menu.Add(0, 4, 3, Tr.T("About"));
+                if (AppState.Settings.PlanterEnabled) menu.Menu.Add(0, 5, 4, Tr.T("Planter screen (no map)"));
                 menu.MenuItemClick += (s, e) =>
                 {
                     if (e.Item.ItemId == 4) { AboutDialog.Show(this); return; }
+                    if (e.Item.ItemId == 5) { StartActivity(new Intent(this, typeof(PlanterActivity))); return; }
                     Type screen = e.Item.ItemId == 1 ? typeof(RecordsActivity) : e.Item.ItemId == 2 ? typeof(SettingsActivity) : typeof(HelpActivity);
                     StartActivity(new Intent(this, screen));
                 };
@@ -1647,6 +1660,15 @@ namespace AgOpenGPS.Droid
             _rowLights = new RowLightsView(this) { Visibility = ViewStates.Gone };
             frame.AddView(_rowLights, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent,
                 GravityFlags.Bottom | GravityFlags.CenterHorizontal) { BottomMargin = Dp(30) });
+            // Tapping the lights opens the planting statistics at the right of the map.
+            _rowLights.Clickable = true;
+            _rowLights.Click += (s, e) => { _planterStatsOpen = !_planterStatsOpen; RenderPlanter(); };
+            _planterStats = new PlanterStatsPanel(this);
+            _planterStats.Closed += () => { _planterStatsOpen = false; RenderPlanter(); };
+            _planterStatsBox = new ScrollView(this) { Visibility = ViewStates.Gone };
+            _planterStatsBox.AddView(_planterStats);
+            frame.AddView(_planterStatsBox, new FrameLayout.LayoutParams(Dp(420), ViewGroup.LayoutParams.WrapContent,
+                GravityFlags.Top | GravityFlags.Right) { TopMargin = Dp(8), RightMargin = Dp(MapButtonDp + 14), BottomMargin = Dp(8) });
             // Legend: a small card at the bottom left, what the map shows now.
             _legend = new LegendView(this) { Visibility = ViewStates.Gone };
             _legend.Closed += () => ShowLegend(false);

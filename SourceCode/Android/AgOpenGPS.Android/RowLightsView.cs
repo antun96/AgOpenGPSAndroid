@@ -23,6 +23,11 @@ namespace AgOpenGPS.Droid
         private readonly Paint _title = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#ECEFF1"), FakeBoldText = true };
         private List<(RowLight Light, RowReason Reason)> _lights = new List<(RowLight, RowReason)>();
         private string _caption = "";
+        private readonly Paint _pill = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#1565C0") };
+        private readonly Paint _pillText = new Paint(PaintFlags.AntiAlias) { Color = Color.White, FakeBoldText = true, TextAlign = Paint.Align.Center };
+
+        /// <summary>Text of the small button in the corner (tapping anywhere on the strip opens the statistics); "" for none.</summary>
+        public string ButtonText { get; set; } = "";
 
         private const float LightDp = 46, GapDp = 18, PadDp = 12;
 
@@ -34,7 +39,10 @@ namespace AgOpenGPS.Droid
             _number.TextSize = 20 * _d;
             _label.TextSize = 13 * _d;
             _title.TextSize = 15 * _d;
+            _pillText.TextSize = 14 * _d;
         }
+
+        private float PillWidth => ButtonText.Length == 0 ? 0 : _pillText.MeasureText(ButtonText) + 20 * _d;
 
         /// <summary>The lights and a caption ("Planter", "Planter: no connection", "Planter: simulation").</summary>
         public void Show(List<(RowLight Light, RowReason Reason)> lights, string caption)
@@ -52,12 +60,12 @@ namespace AgOpenGPS.Droid
         {
             int n = Math.Max(1, _lights.Count);
             float lightsWidth = n * RowWidth + 2 * PadDp * _d;
-            float w = Math.Max(lightsWidth, _title.MeasureText(_caption) + 2 * PadDp * _d);
+            float w = Math.Max(lightsWidth, _title.MeasureText(_caption) + PillWidth + 3 * PadDp * _d);
             float h = (PadDp + 20 + LightDp + 34 + PadDp - 4) * _d; // room for a reason on two lines
             SetMeasuredDimension(ResolveSize((int)Math.Ceiling(w), widthMeasureSpec), ResolveSize((int)Math.Ceiling(h), heightMeasureSpec));
         }
 
-        private static string Colour(RowLight l)
+        internal static string Colour(RowLight l)
         {
             switch (l)
             {
@@ -75,6 +83,12 @@ namespace AgOpenGPS.Droid
             float r = 10 * _d;
             canvas.DrawRoundRect(new RectF(0, 0, Width, Height), r, r, _back);
             canvas.DrawText(_caption, PadDp * _d, (PadDp + 14) * _d, _title);
+            if (ButtonText.Length > 0)
+            {
+                float pw = PillWidth, right = Width - PadDp * _d * 0.7f, top = 6 * _d;
+                canvas.DrawRoundRect(new RectF(right - pw, top, right, top + 24 * _d), 6 * _d, 6 * _d, _pill);
+                canvas.DrawText(ButtonText, right - pw / 2, top + 17 * _d, _pillText);
+            }
 
             int n = _lights.Count;
             float total = n * RowWidth;

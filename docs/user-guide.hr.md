@@ -300,6 +300,34 @@ Natpis iznad svjetala kaže što je spojeno: *Sijačica* ili *Žitna sijačica* 
 
 Kad red postane crven tijekom sjetve, oglasi se kratki zvuk i zaslon pokaže koji red. Isključuje se u **Postavke → Zvučna upozorenja**. Žitna sijačica sa sekcijama na isti način pokazuje jedno svjetlo po sekciji.
 
+### Statistika sjetve
+
+Dodirnite svjetla redova (ili **Statistika ▸**): desno od karte otvara se kartica, karta ostaje vidljiva. ✕ je zatvara.
+
+- **Zrna/ha**: prosjek svih redova, i cilj ako ste ga postavili.
+- **Pojedinačno posijano**: udio zrna posijanih jedno po jedno (100 % manje prazna i dvostruka mjesta).
+- **Posijano (dionica)**: površina posijana otkad ste zadnji put pritisnuli **Poništi dionicu**, i ukupni brojač sijačice.
+- **Učinak**: hektara na sat pri trenutnoj brzini.
+- Ispod, redak za svaki red: razmak, zrna/ha, prazna i dvostruka mjesta.
+
+Brojke su prosjeci zadnjih 100 m svakog reda, pa su mirne. **Narančasto** znači da je red više od 10 % od cilja (ili od ostalih redova kad cilja nema), ili ima više od 5 % praznih ili dvostrukih mjesta.
+
+Jednom postavite u **Postavke → Nadzor sijačice**:
+
+- **Razmak redova** u cm (za žitnu sijačicu: širina sekcije). Prazno = vrijednost sa sijačice, inače 70 cm.
+- **Ciljni broj zrna po hektaru**, neobavezno.
+
+### Zaslon sijačice (bez karte)
+
+Kad želite pratiti samo sijačicu, npr. na traktoru bez GPS prijemnika: **☰ Izbornik → Zaslon sijačice (bez karte)** ili **Postavke → Nadzor sijačice → Otvori zaslon sijačice**.
+
+- Velika kartica za svaki red s bojom, razlogom, zrna/ha, razmakom, praznim i dvostrukim mjestima.
+- Ispod: prosjek zrna/ha, pojedinačno posijano, brzina i površina dionice.
+- Brzina, put i površina dolaze sa senzora sijačice, pa **prijemnik nije potreban**.
+- Isti zvuk alarma i poruka kao na zaslonu za vožnju.
+- **Karta** vodi na zaslon za vožnju, **Poništi dionicu** kreće površinu dionice ponovno od 0.
+- Označite **Otvori aplikaciju sa zaslonom sijačice** da se aplikacija svaki put otvori na ovom zaslonu.
+
 ## Zvučna upozorenja
 
 **Postavke → Zvučna upozorenja**: rub parcele ispred, izlazak s parcele, RTK Fix izgubljen i ponovno tu, korekcije prestale, veza izgubljena, izvan linije. Svako se oglasi jednom po događaju, i kad je tablet utišan. **Probni zvuk** provjerava glasnoću.

@@ -99,6 +99,9 @@ namespace AgOpenGPS.Droid
             if (index >= 0 && index < _deviceAddresses.Count) s.DeviceAddress = _deviceAddresses[index];
             s.AutoConnect = _autoConnect.Checked;
             s.PlanterEnabled = _planterEnabled.Checked;
+            s.PlanterRowSpacingCm = _planterSpacing.Text.Trim();
+            s.PlanterTarget = _planterTarget.Text.Trim();
+            s.StartWithPlanter = _startPlanter.Checked;
             s.NtripEnabled = _ntripEnabled.Checked;
             s.NtripHost = _host.Text.Trim();
             s.NtripPort = _port.Text.Trim();
@@ -185,6 +188,9 @@ namespace AgOpenGPS.Droid
             AppSettings s = AppState.Settings;
             _autoConnect.Checked = s.AutoConnect;
             _planterEnabled.Checked = s.PlanterEnabled;
+            _planterSpacing.Text = s.PlanterRowSpacingCm;
+            _planterTarget.Text = s.PlanterTarget;
+            _startPlanter.Checked = s.StartWithPlanter;
             _ntripEnabled.Checked = s.NtripEnabled;
             _host.Text = s.NtripHost;
             _port.Text = s.NtripPort;
@@ -284,7 +290,8 @@ namespace AgOpenGPS.Droid
 
         // ---------------------------------------------------------------- planter monitor
 
-        private CheckBox _planterEnabled;
+        private CheckBox _planterEnabled, _startPlanter;
+        private EditText _planterSpacing, _planterTarget;
         private TextView _planterDevice, _planterStatus;
         private PlanterScanner _scanner;
         private const int PlanterPermissionRequest = 42;
@@ -985,6 +992,20 @@ namespace AgOpenGPS.Droid
             _planterStatus = Ui.Hint(this, "");
             page.AddView(_planterStatus);
             page.AddView(Ui.Hint(this, Tr.T("The planter is remembered and connected again by itself. A short sound when a row turns red can be switched off under Sound alerts.")));
+            page.AddView(Ui.Heading(this, Tr.T("Planting statistics")));
+            _planterSpacing = Ui.Field(this, page, Tr.T("Row spacing, cm (seed drill: section width; empty = from the planter, else 70)"), InputTypes.ClassNumber | InputTypes.NumberFlagDecimal);
+            _planterTarget = Ui.Field(this, page, Tr.T("Target seeds per hectare (empty = none: rows are compared with each other)"), InputTypes.ClassNumber);
+            page.AddView(Ui.Heading(this, Tr.T("Planter screen")));
+            page.AddView(Ui.Hint(this, Tr.T("Only the planter: big row cards and the statistics, no map, no receiver needed. Open it from ☰ Menu on the driving screen.")));
+            _startPlanter = new CheckBox(this) { Text = Tr.T("Open the app with the planter screen") };
+            page.AddView(_startPlanter);
+            page.AddView(Ui.Button(this, Tr.T("Open the planter screen"), () =>
+            {
+                SaveFields();
+                AppState.Settings.Save();
+                AppState.ApplyPlanter();
+                StartActivity(new Intent(this, typeof(PlanterActivity)));
+            }, 48));
 
             page = Section(Tr.T("NTRIP"));
             _ntripEnabled = new CheckBox(this) { Text = Tr.T("Send NTRIP corrections to the receiver over Bluetooth") };

@@ -18,6 +18,9 @@ namespace AgOpenGPS.Droid
             PlanterEnabled = Bool("planter.enabled", false);
             PlanterAddress = Str("planter.address", "");
             PlanterName = Str("planter.name", "");
+            PlanterRowSpacingCm = Str("planter.spacing", "");
+            PlanterTarget = Str("planter.target", "");
+            StartWithPlanter = Bool("start.planter", false);
             NtripEnabled = Bool("ntrip.enabled", false);
             NtripHost = Str("ntrip.host", "");
             NtripPort = Str("ntrip.port", "2101");
@@ -146,6 +149,10 @@ namespace AgOpenGPS.Droid
         /// <summary>Planter monitor (SeedControl over Bluetooth LE): on, and the chosen planter.</summary>
         public bool PlanterEnabled;
         public string PlanterAddress, PlanterName;
+        /// <summary>Row spacing in cm as typed (empty = the planter's own, else 70), and wanted seeds/ha (empty = none).</summary>
+        public string PlanterRowSpacingCm, PlanterTarget;
+        /// <summary>Open the app on the planter screen (no map) instead of the driving screen.</summary>
+        public bool StartWithPlanter;
         public bool AutoConnect;
         public bool NtripEnabled;
         public string NtripHost, NtripPort, NtripMount, NtripUser, NtripPassword, NtripGgaSeconds;
@@ -180,7 +187,7 @@ namespace AgOpenGPS.Droid
 
         /// <summary>Settings that belong to this tablet and are not carried in backups.</summary>
         private static bool TabletOnly(string key) => key == "bt.address" || key.StartsWith("backup.", System.StringComparison.Ordinal)
-            || key.StartsWith("unlock.", System.StringComparison.Ordinal) || key == "steer.enabled";
+            || key.StartsWith("unlock.", System.StringComparison.Ordinal) || key == "steer.enabled" || key == "planter.trip";
         /// <summary>Headland width in metres as typed; 0 = no headland.</summary>
         public string HeadlandWidth;
         /// <summary>Wheel spacing of the sprayer (tramline tracks), metres, as typed.</summary>
@@ -348,6 +355,9 @@ namespace AgOpenGPS.Droid
                 .PutBoolean("planter.enabled", PlanterEnabled)
                 .PutString("planter.address", PlanterAddress)
                 .PutString("planter.name", PlanterName)
+                .PutString("planter.spacing", PlanterRowSpacingCm ?? "")
+                .PutString("planter.target", PlanterTarget ?? "")
+                .PutBoolean("start.planter", StartWithPlanter)
                 .PutBoolean("ntrip.enabled", NtripEnabled)
                 .PutString("ntrip.host", NtripHost)
                 .PutString("ntrip.port", NtripPort)

@@ -316,6 +316,40 @@ namespace AgOpenGPS.Droid
             _planterLink.Start();
         }
 
+        /// <summary>
+        /// The figures for the planting statistics: row spacing from Settings (else the planter's own,
+        /// else 70 cm) and the target. Cheap; called by the screens before they show the statistics.
+        /// </summary>
+        public static PlanterSummary PlanterSummary()
+        {
+            PlanterStats st = Planter.Stats;
+            double cm = ParseNumber(Settings.PlanterRowSpacingCm);
+            double fromPlanter = PlanterInfo?.RowSpacingMeters ?? double.NaN;
+            st.RowSpacingMeters = cm > 0 ? cm / 100.0 : !double.IsNaN(fromPlanter) && fromPlanter > 0 ? fromPlanter : 0.70;
+            double target = ParseNumber(Settings.PlanterTarget);
+            st.TargetSeedsPerHa = target > 0 ? target : 0;
+            if (!_tripLoaded && _context != null)
+            {
+                _tripLoaded = true;
+                st.TripHectares = _context.GetSharedPreferences("agopengps", Android.Content.FileCreationMode.Private).GetFloat("planter.trip", 0);
+            }
+            return st.Summary();
+        }
+
+        private static bool _tripLoaded;
+
+        /// <summary>Keeps the planting trip across restarts (called when a screen goes to the background).</summary>
+        public static void SavePlanterTrip()
+        {
+            if (_context == null || !_tripLoaded) return;
+            _context.GetSharedPreferences("agopengps", Android.Content.FileCreationMode.Private).Edit()
+                .PutFloat("planter.trip", (float)Planter.Stats.TripHectares).Apply();
+        }
+
+        private static double ParseNumber(string text) =>
+            double.TryParse((text ?? "").Trim().Replace(',', '.').Replace(" ", ""), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : double.NaN;
+
         /// <summary>Rows that just turned red: a sound (unless muted) and which rows, for the screen.</summary>
         private static void OnRowAlarms(System.Collections.Generic.List<int> rows)
         {

@@ -102,7 +102,11 @@ namespace AgOpenGPS.Droid
 
         private void GoOn()
         {
-            var intent = new Intent(this, typeof(MainActivity));
+            // "Open with the planter screen": only the planter, no map.
+            bool planter = false;
+            try { AppState.Init(this); planter = AppState.Settings.StartWithPlanter && AppState.Settings.PlanterEnabled; }
+            catch (Exception ex) { CrashLog.Record(ex, "Start"); }
+            var intent = new Intent(this, planter ? typeof(PlanterActivity) : typeof(MainActivity));
             intent.AddFlags(ActivityFlags.ClearTop | ActivityFlags.SingleTop);
             StartActivity(intent);
             OverridePendingTransition(global::Android.Resource.Animation.FadeIn, global::Android.Resource.Animation.FadeOut);
