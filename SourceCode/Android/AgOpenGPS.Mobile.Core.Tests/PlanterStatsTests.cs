@@ -39,6 +39,27 @@ namespace AgOpenGPS.Mobile.Core.Tests
         }
 
         [Test]
+        public void PlanterSimulation_IsCounted_ForTestingInTheYard()
+        {
+            // The planter's own simulation (sim bit set) shows in yellow and does not sound,
+            // but the statistics count it like real sowing, so a yard test shows figures.
+            var st = new PlanterStats { RowSpacingMeters = 0.75 };
+            PlanterStatus first = Status(0, true, (0, 0, 0, double.NaN));
+            first.Simulation = true;
+            st.Add(first);
+            for (int k = 1; k <= 50; k++)
+            {
+                PlanterStatus s = Status(2 * k, true, (3, 0, 0, 65));
+                s.Simulation = true;
+                st.Add(s);
+            }
+            PlanterSummary sum = st.Summary();
+            // 100 m with one 0.75 m row = 75 m² = 0.0075 ha; 3 seeds per 2 m = 0.667 m spacing.
+            Assert.That(sum.TripHectares, Is.EqualTo(0.0075).Within(1e-6));
+            Assert.That(sum.Rows[0].SeedsPerHa, Is.EqualTo(10000 / (2.0 / 3 * 0.75)).Within(10));
+        }
+
+        [Test]
         public void OnlyTheLast100Metres_Count()
         {
             var st = new PlanterStats { RowSpacingMeters = 0.75 };

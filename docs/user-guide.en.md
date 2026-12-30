@@ -296,7 +296,7 @@ Under a yellow or red light the reason:
 - *misses*: too many gaps in the row (empty places where a seed should be). Check the seed disc, the vacuum (if the planter has one) and the speed.
 - *doubles*: too many double seeds (two seeds in one place). Check the seed disc and the setting that removes extra seeds.
 
-The caption above the lights says what is connected: *Planter* or *Seed drill* (then each light is a section), *Planter: simulation* when the planter runs its own test (no real sowing, no alarm sound), or *Planter: no connection*.
+The caption above the lights says what is connected: *Planter* or *Seed drill* (then each light is a section), *Planter: simulation* in **yellow** when the planter runs its own test (no real sowing, no alarm sound; the statistics still count it, handy for a test in the yard), or *Planter: no connection*.
 
 When a row turns red while sowing, a short sound plays and the screen says which row. Switch it off in **Settings → Sound alerts**. A seed drill with sections shows one light per section the same way.
 

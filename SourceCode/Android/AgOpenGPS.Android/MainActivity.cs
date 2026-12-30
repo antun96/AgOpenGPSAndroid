@@ -1431,7 +1431,7 @@ namespace AgOpenGPS.Droid
                 : last.Simulation ? Tr.T("Planter: simulation")
                 : last.ImplementType == 2 ? Tr.T("Seed drill") : Tr.T("Planter");
             _rowLights.ButtonText = Tr.T(_planterStatsOpen ? "Statistics ◂" : "Statistics ▸");
-            _rowLights.Show(AppState.Planter.Lights(now), caption);
+            _rowLights.Show(AppState.Planter.Lights(now), caption, fresh && last.Simulation);
             _planterStatsBox.Visibility = _planterStatsOpen ? ViewStates.Visible : ViewStates.Gone;
             if (_planterStatsOpen) _planterStats.Show(AppState.PlanterSummary(), fresh);
             // Above the simulator bar while it shows.

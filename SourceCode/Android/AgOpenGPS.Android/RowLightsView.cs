@@ -44,12 +44,14 @@ namespace AgOpenGPS.Droid
 
         private float PillWidth => ButtonText.Length == 0 ? 0 : _pillText.MeasureText(ButtonText) + 20 * _d;
 
-        /// <summary>The lights and a caption ("Planter", "Planter: no connection", "Planter: simulation").</summary>
-        public void Show(List<(RowLight Light, RowReason Reason)> lights, string caption)
+        /// <summary>The lights and a caption ("Planter", "Planter: no connection", "Planter: simulation").
+        /// <paramref name="simulation"/>: the planter runs its own test, the caption is drawn in yellow.</summary>
+        public void Show(List<(RowLight Light, RowReason Reason)> lights, string caption, bool simulation = false)
         {
             bool sizeChanged = lights.Count != _lights.Count;
             _lights = lights;
             _caption = caption ?? "";
+            _title.Color = Color.ParseColor(simulation ? SimulationColour : "#ECEFF1");
             if (sizeChanged) RequestLayout();
             Invalidate();
         }
@@ -64,6 +66,9 @@ namespace AgOpenGPS.Droid
             float h = (PadDp + 20 + LightDp + 34 + PadDp - 4) * _d; // room for a reason on two lines
             SetMeasuredDimension(ResolveSize((int)Math.Ceiling(w), widthMeasureSpec), ResolveSize((int)Math.Ceiling(h), heightMeasureSpec));
         }
+
+        /// <summary>Yellow for the planter's own simulation (the same as on the settings screen).</summary>
+        internal const string SimulationColour = "#F9A825";
 
         internal static string Colour(RowLight l)
         {

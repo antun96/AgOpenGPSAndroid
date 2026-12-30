@@ -296,7 +296,7 @@ Ispod žutog ili crvenog svjetla razlog:
 - *promašaji*: previše praznih mjesta u redu (gdje bi trebalo biti sjeme). Provjerite disk, vakuum (ako ga sijačica ima) i brzinu.
 - *dvostruko*: previše dvostrukih sjemenki (dvije na istom mjestu). Provjerite disk i postavku koja uklanja višak sjemenki.
 
-Natpis iznad svjetala kaže što je spojeno: *Sijačica* ili *Žitna sijačica* (tada je svako svjetlo jedna sekcija), *Sijačica: simulacija* kad sijačica izvodi vlastiti test (nema prave sjetve ni zvuka alarma) ili *Sijačica: nema veze*.
+Natpis iznad svjetala kaže što je spojeno: *Sijačica* ili *Žitna sijačica* (tada je svako svjetlo jedna sekcija), *Sijačica: simulacija* **žutom bojom** kad sijačica izvodi vlastiti test (nema prave sjetve ni zvuka alarma; statistika je ipak broji, korisno za probu u dvorištu) ili *Sijačica: nema veze*.
 
 Kad red postane crven tijekom sjetve, oglasi se kratki zvuk i zaslon pokaže koji red. Isključuje se u **Postavke → Zvučna upozorenja**. Žitna sijačica sa sekcijama na isti način pokazuje jedno svjetlo po sekciji.
 

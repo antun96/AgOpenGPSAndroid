@@ -322,7 +322,7 @@ namespace AgOpenGPS.Droid
             string name = string.IsNullOrEmpty(AppState.Settings.PlanterName) ? Tr.T("Planter") : AppState.Settings.PlanterName;
             _status.Text = !chosen ? Tr.T("Planter: choose it in Settings") : !fresh ? Tr.F("{0}: no connection", name)
                 : last.Simulation ? Tr.F("{0}: simulation", name) : Tr.F("{0}: connected", name);
-            _status.SetBackgroundColor(Color.ParseColor(!chosen || !fresh ? "#E53935" : last.Simulation ? "#F9A825" : "#2E7D32"));
+            _status.SetBackgroundColor(Color.ParseColor(!chosen || !fresh ? "#E53935" : last.Simulation ? RowLightsView.SimulationColour : "#2E7D32"));
 
             List<(RowLight Light, RowReason Reason)> lights = AppState.Planter.Lights(now);
             PlanterSummary s = AppState.PlanterSummary();
