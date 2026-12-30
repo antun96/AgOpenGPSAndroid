@@ -29,7 +29,10 @@ namespace AgOpenGPS.Mobile.Core.Guidance
     /// </summary>
     public static class HeadlandBuilder
     {
-        /// <summary>Edges turning less than this from the first edge of a side belong to that side.</summary>
+        /// <summary>
+        /// A corner turning more than this starts a new side; gentler bends (a curved edge driven as
+        /// many short pieces) stay in one side.
+        /// </summary>
         public const double SideTurnDegrees = 25;
 
         /// <summary>
@@ -115,7 +118,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             {
                 int i = (start + k) % n;
                 double len = corners[i].DistanceTo(corners[(i + 1) % n]);
-                if (current == null || Math.Abs(LocalPlane.AngleDiff(facing[i], facing[current.FirstEdge])) > SideTurnDegrees)
+                double turn = Math.Abs(LocalPlane.AngleDiff(facing[i], facing[(i + n - 1) % n]));
+                if (current == null || turn > SideTurnDegrees)
                 {
                     current = new FieldSide { FirstEdge = i, LastEdge = i, FacingDegrees = facing[i], LengthMeters = len };
                     sides.Add(current);
@@ -211,6 +215,62 @@ namespace AgOpenGPS.Mobile.Core.Guidance
     /// <summary>Lines made from a field rather than driven.</summary>
     public static class FieldLines
     {
+        /// <summary>The field's outline with the points that matter (a curved edge keeps its curve), on the field's plane.</summary>
+        public static List<GeoPoint> Outline(Field field, LocalPlane plane) => HeadlandBuilder.Simplify(field.BoundaryLocal(plane), 0.3);
+
+        /// <summary>The sides of a field to choose from (facing north, east... with their length).</summary>
+        public static List<FieldSide> Sides(Field field)
+        {
+            if (field == null || !field.HasBoundary) return new List<FieldSide>();
+            return HeadlandBuilder.Sides(Outline(field, field.CreatePlane()));
+        }
+
+        /// <summary>
+        /// An open curve along one side of the field, half a pass width inside it: its passes are
+        /// parallels of that edge (not rings). Null without a boundary or for a side that is not there.
+        /// </summary>
+        public static AbLine AlongSide(Field field, int sideIndex, double passWidth, string name)
+        {
+            if (field == null || !field.HasBoundary) return null;
+            LocalPlane plane = field.CreatePlane();
+            List<GeoPoint> corners = Outline(field, plane);
+            List<FieldSide> sides = HeadlandBuilder.Sides(corners);
+            if (sideIndex < 0 || sideIndex >= sides.Count) return null;
+            FieldSide side = sides[sideIndex];
+            int n = corners.Count;
+
+            // The corners of that side, from its first to its last edge (it may wrap past corner 0).
+            var edge = new List<GeoPoint>();
+            for (int i = side.FirstEdge; ; i = (i + 1) % n)
+            {
+                edge.Add(corners[i]);
+                if (i == side.LastEdge) { edge.Add(corners[(i + 1) % n]); break; }
+            }
+
+            // Inwards is left of a counter-clockwise outline (a negative offset), right of a clockwise one.
+            double signed = 0;
+            for (int i = 0, j = n - 1; i < n; j = i++)
+                signed += corners[j].Easting * corners[i].Northing - corners[i].Easting * corners[j].Northing;
+            double inward = (signed > 0 ? -1 : 1) * Math.Max(0.1, passWidth) / 2;
+            List<GeoPoint> moved = AbLine.OffsetPolyline(edge, inward, false, 0);
+
+            var pts = moved.Select(p =>
+            {
+                plane.ToWgs84(p, out double lat, out double lon);
+                return new TrackPoint(lat, lon);
+            }).ToList();
+            bool straight = pts.Count == 2;
+            return new AbLine
+            {
+                Name = name,
+                Kind = straight ? LineKind.Straight : LineKind.Curve,
+                FieldId = field.Id,
+                Points = straight ? new List<TrackPoint>() : pts,
+                LatitudeA = pts[0].Latitude, LongitudeA = pts[0].Longitude,
+                LatitudeB = pts[pts.Count - 1].Latitude, LongitudeB = pts[pts.Count - 1].Longitude,
+            };
+        }
+
         /// <summary>
         /// A loop just inside the boundary: the boundary's corners moved half a pass width inwards,
         /// so the first round is the pass along the edge. Null without a boundary.

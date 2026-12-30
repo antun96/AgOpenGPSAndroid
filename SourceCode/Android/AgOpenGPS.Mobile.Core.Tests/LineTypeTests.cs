@@ -122,5 +122,38 @@ namespace AgOpenGPS.Mobile.Core.Tests
             Assert.That(Math.Abs(s.Result.Pass), Is.EqualTo(1));
             Assert.That(Math.Abs(s.Result.CrossTrackMeters), Is.EqualTo(0.5).Within(0.05));
         }
+
+        [Test]
+        public void LineAlongOneSideIsOpenWithParallelPasses()
+        {
+            // 200 m east-west, 100 m north-south.
+            var field = new Field { Id = "f", Boundary = new List<TrackPoint> { Wgs(0, 0), Wgs(0, 200), Wgs(100, 200), Wgs(100, 0) } };
+            List<FieldSide> sides = FieldLines.Sides(field);
+            int south = sides.FindIndex(x => x.Compass == "South");
+            AbLine line = FieldLines.AlongSide(field, south, 6, "South edge");
+            Assert.That(line.IsClosed, Is.False);
+            Assert.That(line.Kind, Is.EqualTo(LineKind.Straight)); // a straight side gives a straight line
+            LocalPlane p = line.CreatePlane();
+            GeoPoint a = p.ToLocal(line.LatitudeA, line.LongitudeA), b = p.ToLocal(line.LatitudeB, line.LongitudeB);
+            var fp = field.CreatePlane();
+            Assert.That(fp.ToLocal(line.LatitudeA, line.LongitudeA).Northing, Is.EqualTo(3).Within(0.05)); // half a pass inside
+            Assert.That(a.DistanceTo(b), Is.EqualTo(200).Within(0.5));
+        }
+
+        [Test]
+        public void LineAlongACurvedSideFollowsTheCurve()
+        {
+            // The south edge bows out in an arc; the other three sides are straight.
+            var b = new List<TrackPoint>();
+            for (int e = 0; e <= 200; e += 10) b.Add(Wgs(-15 * Math.Sin(Math.PI * e / 200.0), e));
+            b.Add(Wgs(100, 200)); b.Add(Wgs(100, 0));
+            var field = new Field { Id = "f", Boundary = b };
+            List<FieldSide> sides = FieldLines.Sides(field);
+            int longest = sides.IndexOf(sides.OrderByDescending(x => x.LengthMeters).First());
+            AbLine line = FieldLines.AlongSide(field, longest, 6, "Curved edge");
+            Assert.That(line.Kind, Is.EqualTo(LineKind.Curve));
+            Assert.That(line.Points.Count, Is.GreaterThan(5));
+            Assert.That(line.IsClosed, Is.False);
+        }
     }
 }

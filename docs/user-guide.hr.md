@@ -133,7 +133,7 @@ Linija se sprema u otvorenu parcelu. Prohodi su s obje strane razmaknuti za radn
 
 - **Kružna** (krugovi oko kružnog navodnjavanja): odaberite **Kružna**, pritisnite **A**, vozite barem 30 m tragom kotača navodnjavanja, pritisnite **B**. Aplikacija izračuna krug; prohodi su krugovi oko središta.
 - **Ruta** (ponovna vožnja snimljene rute): odaberite **Ruta**, pritisnite **A**, vozite rutu sa svim okretima, pritisnite **B**. Navodi se samo sama ruta, bez usporednih prohoda.
-- **Linija uz među**: jedan dodir napravi liniju oko otvorene parcele, pola prohoda unutar ruba. Prohodi idu u krug prema unutra.
+- **Linija uz među**: linija napravljena iz međe otvorene parcele, pola prohoda unutar ruba, bez vožnje. Odaberite **jednu stranu** (npr. *Južna strana, 300 m*): linija prati taj rub, i zavoje, a prohodi idu usporedno s njim. Ili **U krug**: krug oko cijele parcele, prohodi idu u krug prema unutra.
 - **Kontura**: linija nije potrebna. Pritisnite **Kontura: ISKLJ.** da je uključite, vozite prvi prohod s uključenim Radom. Kad se okrenete (ili se Rad isključi na uvrtinama), navođenje prati taj prohod jednu širinu dalje, i tako sa svakim novim prohodom. Odabir linije isključuje konturu.
 
 ### Tehnološki tragovi

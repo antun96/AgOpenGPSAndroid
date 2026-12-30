@@ -942,12 +942,39 @@ namespace AgOpenGPS.Droid
                 Toast_(Tr.T("Open a field with a boundary first"));
                 return;
             }
-            AbLine line = FieldLines.AlongBoundary(field, AppState.Settings.WorkingWidthMeters, AppState.Lines.NextName(field.Id));
-            if (line == null) return;
-            if (AppState.Guidance.Contour) SetContour(false);
-            AppState.Lines.Add(line, makeActive: true);
-            AppState.UseLine(line);
-            Toast_(string.Format(Inv, Tr.T("{0}: round the field, {1:0} m. Passes go inwards round by round."), line.Name, line.LengthMeters), true);
+            double width = AppState.Settings.WorkingWidthMeters;
+            void Use(AbLine line, string message)
+            {
+                if (line == null) return;
+                if (AppState.Guidance.Contour) SetContour(false);
+                AppState.Lines.Add(line, makeActive: true);
+                AppState.UseLine(line);
+                Toast_(message, true);
+            }
+            var sheet = new Sheet(this, Tr.T("Line along the boundary"), Tr.T("Half a pass inside the field edge, without driving it"));
+            List<FieldSide> sides = FieldLines.Sides(field);
+            if (sides.Count > 0) sheet.Heading(Tr.T("Along one side: passes run parallel to it"));
+            for (int i = 0; i < sides.Count; i++)
+            {
+                int index = i;
+                string sideName = Tr.F("{0}, {1:0} m", Tr.T(sides[i].Compass + " side"), sides[i].LengthMeters);
+                sheet.Option(sideName, null, () =>
+                {
+                    AbLine line = FieldLines.AlongSide(field, index, width, AppState.Lines.NextName(field.Id));
+                    if (line != null)
+                        Use(line, string.Format(Inv, Tr.T("{0}: along the {1}, {2:0} m. The passes run parallel to that edge."),
+                            line.Name, Tr.T(sides[index].Compass + " side").ToLowerInvariant(), line.LengthMeters));
+                }, icon: "📏");
+            }
+            sheet.Heading(Tr.T("Round the whole field"))
+                .Option(Tr.T("Round and round"), Tr.T("A loop just inside the edge; the passes go round inwards"), () =>
+                {
+                    AbLine line = FieldLines.AlongBoundary(field, width, AppState.Lines.NextName(field.Id));
+                    if (line != null)
+                        Use(line, string.Format(Inv, Tr.T("{0}: round the field, {1:0} m. Passes go inwards round by round."), line.Name, line.LengthMeters));
+                }, icon: "⭕")
+                .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
+                .Show();
         }
 
         /// <summary>Contour guidance on or off. On, the line in use is put away: guidance follows the last pass driven.</summary>

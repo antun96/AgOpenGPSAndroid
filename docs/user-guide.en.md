@@ -133,7 +133,7 @@ The line is saved in the open field. Passes lie one working width apart on both 
 
 - **Pivot** (circles round a centre-pivot): choose **Pivot**, press **A**, drive at least 30 m along the pivot's wheel track, press **B**. The app fits the circle; the passes are rings round the centre.
 - **Route** (drive a recorded route again): choose **Route**, press **A**, drive the route with all its turns, press **B**. Only the route itself is guided, no parallel passes.
-- **Line along the boundary**: one tap makes a line round the open field, half a pass inside the edge. The passes go round and round inwards.
+- **Line along the boundary**: a line made from the open field's boundary, half a pass inside the edge, without driving it. Choose **one side** (e.g. *South side, 300 m*): the line follows that edge, curves included, and the passes run parallel to it. Or **Round and round**: a loop round the whole field, the passes go round inwards.
 - **Contour**: no line needed. Press **Contour: OFF** to switch it on, drive the first pass with Work on. When you turn round (or Work goes off at the headland), guidance follows that pass one width over, and so on with each new pass. Choosing a line switches contour off.
 
 ### Tramlines

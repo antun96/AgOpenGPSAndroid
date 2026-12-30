@@ -808,6 +808,13 @@ namespace AgOpenGPS.Droid
             ["Every job with field, times, area, products, notes and tracks"] = "Svaki posao s parcelom, vremenima, površinom, proizvodima, bilješkama i tragovima",
             ["ISOXML tasks (farm software)"] = "ISOXML zadaci (programi za gospodarstvo)",
             ["Each job as a finished task on its field: times, products, doses and notes"] = "Svaki posao kao završen zadatak na svojoj parceli: vremena, proizvodi, doze i bilješke",
+            // Line along one side
+            ["Half a pass inside the field edge, without driving it"] = "Pola prohoda unutar ruba parcele, bez vožnje",
+            ["Along one side: passes run parallel to it"] = "Uz jednu stranu: prohodi idu usporedno s njom",
+            ["{0}: along the {1}, {2:0} m. The passes run parallel to that edge."] = "{0}: uz stranu ({1}), {2:0} m. Prohodi idu usporedno s tim rubom.",
+            ["Round the whole field"] = "Oko cijele parcele",
+            ["Round and round"] = "U krug",
+            ["A loop just inside the edge; the passes go round inwards"] = "Krug tik uz rub; prohodi idu u krug prema unutra",
 };
     }
 }
