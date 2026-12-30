@@ -7,9 +7,11 @@ namespace AgOpenGPS.Mobile.Core.Tests
 {
     public class PlanterStatsTests
     {
+        private static int _seq;
+
         private static PlanterStatus Status(double distance, bool working, params (int seeds, int misses, int doubles, double spacing)[] rows)
         {
-            var s = new PlanterStatus { Protocol = 1, ImplementType = 1, Working = working, DistanceMeters = distance, SpeedKmh = 8, TotalHectares = 120, ReceivedUtc = DateTime.UtcNow };
+            var s = new PlanterStatus { Sequence = (_seq++) & 0xFFFF, Protocol = 1, ImplementType = 1, Working = working, DistanceMeters = distance, SpeedKmh = 8, TotalHectares = 120, ReceivedUtc = DateTime.UtcNow };
             foreach (var r in rows)
                 s.Rows.Add(new PlanterRow { State = RowState.Ok, Seeds = r.seeds, MissesPercent = r.misses, DoublesPercent = r.doubles, SpacingCm = r.spacing });
             return s;
@@ -59,6 +61,36 @@ namespace AgOpenGPS.Mobile.Core.Tests
             Assert.That(s.Rows[0].SeedsPerHa, Is.EqualTo(71429).Within(10));
             Assert.That(s.Rows[0].PopulationOff, Is.True, "71 400 is more than 10 % under 80 000");
             Assert.That(s.TripHectares, Is.EqualTo(60 * 0.7 / 10000).Within(1e-9));
+        }
+
+        [Test]
+        public void ALostMessage_DoesNotLowerTheSeedsPerHectare()
+        {
+            var st = new PlanterStats { RowSpacingMeters = 0.70 };
+            st.Add(Status(0, true, (0, 0, 0, 20)));
+            for (int k = 1; k <= 60; k++)
+            {
+                PlanterStatus m = Status(2 * k, true, (10, 0, 0, 20));
+                if (k % 7 == 0) continue; // this one never arrived: its 10 seeds are lost
+                st.Add(m);
+            }
+            PlanterSummary s = st.Summary();
+            Assert.That(s.Rows[0].SeedsPerHa, Is.EqualTo(71429).Within(10));
+            Assert.That(s.TripHectares, Is.EqualTo(120 * 0.7 / 10000).Within(1e-9), "the area still counts");
+        }
+
+        [Test]
+        public void TheSequenceNumberMayWrapAround()
+        {
+            var st = new PlanterStats { RowSpacingMeters = 0.70 };
+            int seq = 65530;
+            for (int k = 0; k <= 30; k++)
+            {
+                PlanterStatus m = Status(2 * k, true, (10, 0, 0, 20));
+                m.Sequence = (seq++) & 0xFFFF;
+                st.Add(m);
+            }
+            Assert.That(st.Summary().Rows[0].SeedsPerHa, Is.EqualTo(71429).Within(10));
         }
 
         [Test]

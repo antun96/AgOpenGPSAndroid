@@ -73,6 +73,7 @@ namespace AgOpenGPS.Mobile.Core
         private readonly LinkedList<Sample> _window = new LinkedList<Sample>();
         private double _windowMeters;
         private double _lastDistance = double.NaN;
+        private int _lastSequence = -1;
         private PlanterStatus _last;
         private double _tripHectares;
 
@@ -98,6 +99,7 @@ namespace AgOpenGPS.Mobile.Core
                 _window.Clear();
                 _windowMeters = 0;
                 _lastDistance = double.NaN;
+                _lastSequence = -1;
                 _last = null;
             }
         }
@@ -116,7 +118,16 @@ namespace AgOpenGPS.Mobile.Core
                 _last = s;
                 double step = double.IsNaN(_lastDistance) ? double.NaN : s.DistanceMeters - _lastDistance;
                 _lastDistance = s.DistanceMeters;
+                // A lost message (Bluetooth LE notifications are not repeated) took its seeds with it:
+                // the sequence number jumps. Count that stretch for the area, not for the seeds.
+                bool gap = _lastSequence >= 0 && s.Sequence != ((_lastSequence + 1) & 0xFFFF);
+                _lastSequence = s.Sequence;
                 if (!s.Working || double.IsNaN(step) || step <= 0 || step > MaxStepMeters) return;
+                if (gap)
+                {
+                    _tripHectares += step * WorkingWidth(s.Rows.Count) / 10000.0;
+                    return;
+                }
 
                 int n = s.Rows.Count;
                 var sample = new Sample { Meters = step, Seeds = new int[n], Misses = new double[n], Doubles = new double[n] };
