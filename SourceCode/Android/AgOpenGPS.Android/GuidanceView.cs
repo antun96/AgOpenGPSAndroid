@@ -90,7 +90,9 @@ namespace AgOpenGPS.Droid
         public bool ShowCoverage { get; set; } = true;
         private readonly Dictionary<long, (int Version, Bitmap Bitmap)> _tileCache = new Dictionary<long, (int, Bitmap)>();
         private CoverageMap _cachedMap;
-        private readonly Paint _tilePaint = new Paint { FilterBitmap = false };
+        // Smoothed: the 25 cm cells are blended on screen, so edges at a slight angle to the grid look
+        // soft instead of like a saw (each step of the grid is a long tooth at a small angle).
+        private readonly Paint _tilePaint = new Paint(PaintFlags.FilterBitmap) { FilterBitmap = true };
         private static readonly int Worked = Color.Argb(110, 102, 187, 106).ToArgb();
         private static readonly int Twice = Color.Argb(140, 239, 83, 80).ToArgb();
         /// <summary>Planter row colours on the worked area: warning yellow, alarm a strong red (stronger than overlap).</summary>

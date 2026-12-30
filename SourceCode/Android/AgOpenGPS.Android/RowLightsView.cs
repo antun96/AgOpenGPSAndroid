@@ -30,7 +30,18 @@ namespace AgOpenGPS.Droid
         private readonly Paint _off = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#FFB74D"), TextAlign = Paint.Align.Center, FakeBoldText = true };
 
         /// <summary>The planter's averages after the caption ("20 400 /ha · 98.4 % · 0.42 ha"); "" for none.</summary>
-        public string Figures { get; set; } = "";
+        public string Figures
+        {
+            get => _figuresText;
+            set
+            {
+                value ??= "";
+                // Wider or narrower text: measure again, so the figures never run under the button.
+                if (value.Length != _figuresText.Length) RequestLayout();
+                _figuresText = value;
+            }
+        }
+        private string _figuresText = "";
 
         /// <summary>Per row: seeds/ha short ("20.6k") and spacing ("65 cm"), orange when off; null or empty for none.</summary>
         public List<(string Population, bool PopulationOff, string Spacing, bool SpacingOff)> RowFigures { get; set; }
