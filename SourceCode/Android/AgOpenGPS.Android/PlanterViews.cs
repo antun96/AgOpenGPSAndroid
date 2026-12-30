@@ -247,7 +247,7 @@ namespace AgOpenGPS.Droid
 
             var scroll = new ScrollView(this) { FillViewport = true };
             scroll.AddView(page);
-            root.AddView(scroll, Ui.Weight(1, 0));
+            root.AddView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1)); // the rest of the height
             return root;
         }
 
