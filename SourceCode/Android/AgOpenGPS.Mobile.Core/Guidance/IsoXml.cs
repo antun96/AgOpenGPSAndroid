@@ -204,16 +204,27 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         /// set by hand, and the guidance lines of each field.
         /// </summary>
         public static string ToTaskData(IEnumerable<Field> fields, Func<string, IEnumerable<AbLine>> linesOf, string software = "Centriranje")
+            => ToTaskData(fields, linesOf, null, null, software);
+
+        /// <summary>
+        /// TASKDATA.XML with fields and, for each job, a completed task (TSK) on its field: the times
+        /// worked (TIM, one per track piece), the products used (PDT, PAN) and, as comments (CAN), the
+        /// work type, doses, worked area, implement and note.
+        /// </summary>
+        public static string ToTaskData(IEnumerable<Field> fields, Func<string, IEnumerable<AbLine>> linesOf,
+            IEnumerable<Job> jobs, Func<string, List<TrackPiece>> trackOf, string software = "Centriranje")
         {
             var root = new XElement("ISO11783_TaskData",
                 new XAttribute("VersionMajor", "4"), new XAttribute("VersionMinor", "2"),
                 new XAttribute("ManagementSoftwareManufacturer", software), new XAttribute("ManagementSoftwareVersion", "1"),
                 new XAttribute("DataTransferOrigin", "1"));
             int pfdNo = 0, plnNo = 0, lsgNo = 0, ggpNo = 0, gpnNo = 0;
+            var pfdOfField = new Dictionary<string, string>();
             foreach (Field f in fields)
             {
                 if (!f.HasBoundary) continue;
                 pfdNo++;
+                if (f.Id != null) pfdOfField[f.Id] = "PFD" + pfdNo;
                 var pfd = new XElement("PFD", new XAttribute("A", "PFD" + pfdNo), new XAttribute("C", Clip(f.Name)),
                     new XAttribute("D", ((long)Math.Round(f.AreaHectares * 10000)).ToString(Inv)));
 
@@ -245,16 +256,87 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 }
                 root.Add(pfd);
             }
+
+            if (jobs != null) AddTasks(root, jobs.OrderBy(j => j.StartUtc).ToList(), pfdOfField, trackOf);
             var doc = new XDocument(new XDeclaration("1.0", "UTF-8", null), root);
             var sb = new StringBuilder();
             using (var w = new Utf8Writer(sb)) doc.Save(w);
             return sb.ToString();
         }
 
+        private static void AddTasks(XElement root, List<Job> jobs, Dictionary<string, string> pfdOfField, Func<string, List<TrackPiece>> trackOf)
+        {
+            // Products first (they are referenced by the tasks), one per name.
+            var pdtOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string name in jobs.SelectMany(j => j.Inputs ?? new List<JobInput>()).Select(i => (i.Product ?? "").Trim()).Where(n => n.Length > 0))
+            {
+                if (pdtOf.ContainsKey(name)) continue;
+                string id = "PDT" + (pdtOf.Count + 1);
+                pdtOf[name] = id;
+                root.Add(new XElement("PDT", new XAttribute("A", id), new XAttribute("B", Clip(name))));
+            }
+            int tskNo = 0;
+            foreach (Job j in jobs)
+            {
+                string title = j.StartUtc.ToLocalTime().ToString("yyyy-MM-dd", Inv) + " " + (string.IsNullOrEmpty(j.WorkType) ? j.FieldName : j.WorkType);
+                var tsk = new XElement("TSK", new XAttribute("A", "TSK" + ++tskNo), new XAttribute("B", Clip(title)));
+                if (j.FieldId != null && pfdOfField.TryGetValue(j.FieldId, out string pfd)) tsk.Add(new XAttribute("E", pfd));
+                tsk.Add(new XAttribute("G", "4")); // completed
+
+                // Effective working times: one per track piece, or the whole job.
+                List<TrackPiece> pieces = trackOf?.Invoke(j.Id) ?? new List<TrackPiece>();
+                var times = pieces.Where(p => p.EndUtc > p.StartUtc).Select(p => (p.StartUtc, p.EndUtc)).ToList();
+                if (times.Count == 0) times.Add((j.StartUtc, j.EndUtc > j.StartUtc ? j.EndUtc : j.StartUtc));
+                foreach (var (start, end) in times)
+                    tsk.Add(new XElement("TIM", new XAttribute("A", IsoTime(start)), new XAttribute("B", IsoTime(end)),
+                        new XAttribute("C", ((long)Math.Round((end - start).TotalSeconds)).ToString(Inv)), new XAttribute("D", "4")));
+
+                foreach (JobInput i in j.Inputs ?? new List<JobInput>())
+                    if (pdtOf.TryGetValue((i.Product ?? "").Trim(), out string pdt)) tsk.Add(new XElement("PAN", new XAttribute("A", pdt)));
+
+                // What the numbers mean, as free comments farm software shows with the task.
+                var comments = new List<string>();
+                if (!string.IsNullOrEmpty(j.WorkType)) comments.Add("Work: " + j.WorkType);
+                comments.Add(string.Format(Inv, "Worked: {0:0.00} ha, {1} h:mm working", j.Hectares, JobLog.Duration(j.WorkingSeconds)));
+                if (!string.IsNullOrEmpty(j.ImplementName)) comments.Add(string.Format(Inv, "Implement: {0}, {1:0.00} m", j.ImplementName, j.ImplementWidth));
+                if (!string.IsNullOrEmpty(j.Crop)) comments.Add("Crop: " + j.Crop);
+                foreach (JobInput i in j.Inputs ?? new List<JobInput>())
+                    comments.Add(string.Format(Inv, "{0}: {1:0.###} {2}, total {3:0.##} {4}{5}", i.Product, i.Dose, i.Unit, i.Total(j.Hectares), i.TotalUnit,
+                        string.IsNullOrEmpty(i.Target) ? "" : ", against " + i.Target));
+                if (j.WaterLitersPerHa.HasValue) comments.Add(string.Format(Inv, "Spray water: {0:0} l/ha", j.WaterLitersPerHa.Value));
+                if (!string.IsNullOrEmpty(j.Note)) comments.Add("Note: " + j.Note);
+                // A free comment holds at most 32 characters: longer ones go on in the next comments.
+                foreach (string c in comments)
+                    foreach (string part in Split32(c)) tsk.Add(new XElement("CAN", new XAttribute("C", part)));
+                root.Add(tsk);
+            }
+        }
+
+/// <summary>Pieces of at most 32 characters, cut at spaces where possible.</summary>
+        internal static List<string> Split32(string text)
+        {
+            var parts = new List<string>();
+            string rest = (text ?? "").Trim();
+            while (rest.Length > 32)
+            {
+                int cut = rest.LastIndexOf(' ', 32);
+                if (cut < 10) cut = 32;
+                parts.Add(rest.Substring(0, cut).TrimEnd());
+                rest = rest.Substring(cut).TrimStart();
+            }
+            if (rest.Length > 0) parts.Add(rest);
+            return parts;
+        }
+
+                private static string IsoTime(DateTime utc) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ", Inv);
+
         /// <summary>A zip with TASKDATA/TASKDATA.XML, ready to unzip onto a USB stick for a terminal.</summary>
         public static byte[] ToZip(IEnumerable<Field> fields, Func<string, IEnumerable<AbLine>> linesOf)
+            => ToZip(ToTaskData(fields, linesOf));
+
+        /// <summary>A zip with TASKDATA/TASKDATA.XML holding the given task data.</summary>
+        public static byte[] ToZip(string xml)
         {
-            string xml = ToTaskData(fields, linesOf);
             using (var ms = new MemoryStream())
             {
                 using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))

@@ -803,6 +803,11 @@ namespace AgOpenGPS.Droid
             ["Source code: github.com/antun96/AgOpenGPSAndroid"] = "Izvorni kod: github.com/antun96/AgOpenGPSAndroid",
             ["Version {0}"] = "Inačica {0}",
             ["Licence text"] = "Tekst licence",
+            // Job log export
+            ["JSON (all details, for other programs)"] = "JSON (svi podaci, za druge programe)",
+            ["Every job with field, times, area, products, notes and tracks"] = "Svaki posao s parcelom, vremenima, površinom, proizvodima, bilješkama i tragovima",
+            ["ISOXML tasks (farm software)"] = "ISOXML zadaci (programi za gospodarstvo)",
+            ["Each job as a finished task on its field: times, products, doses and notes"] = "Svaki posao kao završen zadatak na svojoj parceli: vremena, proizvodi, doze i bilješke",
 };
     }
 }

@@ -194,7 +194,7 @@ If an end is crooked, it can show as two or three short sides: give each of them
 
 ## Job log
 
-A job starts with **Work: ON** in a field and records the date, start and end, working time, hectares worked, distance and average speed. Changing the field or disconnecting ends it. **Jobs...** (under the statistics) lists the jobs: **Export...** saves them as **CSV** (Excel) or **PDF** (for printing), **End job** closes the current one.
+A job starts with **Work: ON** in a field and records the date, start and end, working time, hectares worked, distance and average speed. Changing the field or disconnecting ends it. **Jobs...** (under the statistics) lists the jobs: **Export...** saves them as **CSV** (Excel), **PDF** (for printing, with a map of each job), the tracks as **KML** or **GeoJSON**, **JSON** (every detail, for other programs) or **ISOXML tasks** (each job as a finished task on its field, for farm software: times, products, and doses, area and note as comments). **End job** closes the current one.
 
 When a job starts, the app asks **what you are doing** (sowing, spraying...): tap one, **Other...** to type your own, or **Skip**. Tap a job in **Jobs...** to change the **work type**, write a **note** (seed, rate, weather, problems) or **Delete** it. Work type and note are in every export.
 

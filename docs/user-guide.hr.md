@@ -194,7 +194,7 @@ Ako je kraj kriv, može se pokazati kao dvije ili tri kratke strane: svakoj upi�
 
 ## Dnevnik poslova
 
-Posao počinje s **Rad: UKLJ.** na parceli i bilježi datum, početak i kraj, radno vrijeme, obrađene hektare, prijeđeni put i prosječnu brzinu. Promjena parcele ili odspajanje ga završava. **Poslovi...** (ispod statistike) prikazuje poslove: **Izvoz...** ih sprema kao **CSV** (Excel) ili **PDF** (za ispis), **Završi posao** zatvara trenutni.
+Posao počinje s **Rad: UKLJ.** na parceli i bilježi datum, početak i kraj, radno vrijeme, obrađene hektare, prijeđeni put i prosječnu brzinu. Promjena parcele ili odspajanje ga završava. **Poslovi...** (ispod statistike) prikazuje poslove: **Izvoz...** ih sprema kao **CSV** (Excel), **PDF** (za ispis, s kartom svakog posla), tragove kao **KML** ili **GeoJSON**, **JSON** (svi podaci, za druge programe) ili **ISOXML zadatke** (svaki posao kao završen zadatak na svojoj parceli, za programe za gospodarstvo: vremena, proizvodi, a doze, površina i bilješka kao komentari). **Završi posao** zatvara trenutni.
 
 Kad posao počne, aplikacija pita **što radite** (sjetva, prskanje...): dodirnite jedno, **Drugo...** za vlastiti unos ili **Preskoči**. Dodirom posla u **Poslovi...** mijenjate **vrstu rada**, pišete **bilješku** (sjeme, količina, vrijeme, problemi) ili ga **brišete**. Vrsta rada i bilješka nalaze se u svakom izvozu.
 

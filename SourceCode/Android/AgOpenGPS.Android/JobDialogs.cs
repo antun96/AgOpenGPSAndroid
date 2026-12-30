@@ -183,6 +183,22 @@ namespace AgOpenGPS.Droid
             string day = DateTime.Now.ToString("yyyy-MM-dd", Inv);
             void Save(int which)
             {
+                if (which == 4)
+                {
+                    string json = JobExport.ToJson(jobs, id => AppState.Fields.Fields.FirstOrDefault(f => f.Id == id), log.Track, DateTime.UtcNow);
+                    FileSaver.Save(a, Tr.T("Job log") + " " + day + ".json", "application/json", new System.Text.UTF8Encoding(false).GetBytes(json), Tr.T("Job log saved"));
+                    return;
+                }
+                if (which == 5)
+                {
+                    // The jobs' fields go with them, so the tasks have their field.
+                    var ids = new HashSet<string>(jobs.Select(j => j.FieldId).Where(id => id != null));
+                    var fields = AppState.Fields.Fields.Where(f => ids.Contains(f.Id)).ToList();
+                    string xml = AgOpenGPS.Mobile.Core.Guidance.IsoXml.ToTaskData(fields, id => AppState.Lines.LinesFor(id), jobs, log.Track);
+                    FileSaver.Save(a, Tr.T("Job log") + " " + day + " TASKDATA.zip", "application/zip", AgOpenGPS.Mobile.Core.Guidance.IsoXml.ToZip(xml),
+                        Tr.T("ISOXML saved. Unzip it: the TASKDATA folder goes on the USB stick for the terminal."));
+                    return;
+                }
                 if (which == 0)
                 {
                     FileSaver.Save(a, Tr.T("Job log") + " " + day + ".csv", "text/csv", Csv(JobLog.ToCsv(jobs, Tr.T)), Tr.T("Job log saved"));
@@ -214,6 +230,8 @@ namespace AgOpenGPS.Droid
                 .Option(Tr.T("PDF (print, with a map of each job)"), Tr.T("The spray and fertiliser record to print or send"), () => Save(1), icon: "📄")
                 .Option(Tr.T("Track: KML (Google Earth)"), Tr.T("Where you drove while working"), () => Save(2), icon: "🌍")
                 .Option(Tr.T("Track: GeoJSON (QGIS, farm software)"), Tr.T("Where you drove while working"), () => Save(3), icon: "🗺")
+                .Option(Tr.T("JSON (all details, for other programs)"), Tr.T("Every job with field, times, area, products, notes and tracks"), () => Save(4), icon: "🧾")
+                .Option(Tr.T("ISOXML tasks (farm software)"), Tr.T("Each job as a finished task on its field: times, products, doses and notes"), () => Save(5), icon: "🚜")
                 .Button(Tr.T("Cancel"), null, Sheet.Kind.Quiet)
                 .Show();
         }
