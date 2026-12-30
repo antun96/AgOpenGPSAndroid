@@ -825,6 +825,10 @@ namespace AgOpenGPS.Droid
             ["Classic small tractor (red)"] = "Klasični mali traktor (crveni)",
             ["\"Tractor and implement\" draws the implement at its real width and place, from the implement settings."] = "\"Traktor i priključak\" crta priključak u stvarnoj širini i na stvarnom mjestu, prema postavkama priključka.",
             ["Antenna"] = "Antena",
+            // Vehicle picture choice
+            ["Change ›"] = "Promijeni ›",
+            ["Vehicle picture"] = "Slika vozila",
+            ["How the tractor is drawn on the map"] = "Kako se traktor crta na karti",
 };
     }
 }

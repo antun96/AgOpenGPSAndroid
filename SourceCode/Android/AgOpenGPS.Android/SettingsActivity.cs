@@ -37,7 +37,10 @@ namespace AgOpenGPS.Droid
         private bool _refreshing;
 
         private Spinner _devices;
-        private Spinner _language, _colours, _vehiclePicture;
+        private Spinner _language, _colours;
+        private VehiclePicture _chosenPicture;
+        private VehiclePictureView _pictureTile;
+        private TextView _pictureName;
         private CheckBox _beeps, _autoBackup;
         private EditText _beepQuiet;
         private TextView _autoBackupStatus;
@@ -120,7 +123,7 @@ namespace AgOpenGPS.Droid
             s.AutoHeadland = _autoHeadland.Checked;
             s.DayColours = _colours.SelectedItemPosition == 1;
             s.AutoColours = _colours.SelectedItemPosition == 2;
-            s.VehiclePicture = VehicleDrawer.All[Math.Max(0, _vehiclePicture.SelectedItemPosition)].ToString();
+            s.VehiclePicture = _chosenPicture.ToString();
             s.GuidanceBeeps = _beeps.Checked;
             s.BeepQuietCm = _beepQuiet.Text.Trim();
             s.AutoBackupEnabled = _autoBackup.Checked && !string.IsNullOrEmpty(s.AutoBackupFolder);
@@ -431,6 +434,50 @@ namespace AgOpenGPS.Droid
 
         private void PickBackup() => DataBackup.Pick(this);
 
+        /// <summary>The vehicle pictures as big cards; tapping one chooses it.</summary>
+        private void ChooseVehiclePicture()
+        {
+            var grid = new LinearLayout(this) { Orientation = Orientation.Vertical };
+            grid.SetPadding(Dp(8), 0, Dp(8), Dp(8));
+            Sheet sheet = new Sheet(this, Tr.T("Vehicle picture"), Tr.T("How the tractor is drawn on the map")).Wide().Content(grid);
+            LinearLayout row = null;
+            for (int i = 0; i < VehicleDrawer.All.Length; i++)
+            {
+                VehiclePicture p = VehicleDrawer.All[i];
+                if (i % 3 == 0)
+                {
+                    row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+                    grid.AddView(row);
+                }
+                bool chosen = p == _chosenPicture;
+                var card = new LinearLayout(this) { Orientation = Orientation.Vertical, Clickable = true };
+                card.SetGravity(GravityFlags.CenterHorizontal);
+                card.SetPadding(Dp(8), Dp(10), Dp(8), Dp(10));
+                var bg = new global::Android.Graphics.Drawables.GradientDrawable();
+                bg.SetColor(Color.ParseColor(chosen ? "#E8F5E9" : "#FFFFFF"));
+                bg.SetStroke(Dp(chosen ? 3 : 1), Color.ParseColor(chosen ? "#2E7D32" : "#CFD8DC"));
+                bg.SetCornerRadius(Dp(8));
+                card.Background = bg;
+                card.AddView(new VehiclePictureView(this, p), new LinearLayout.LayoutParams(Dp(120), Dp(120)));
+                TextView name = Ui.Text(this, 15, chosen, "#212121");
+                name.Text = Tr.T(VehicleDrawer.Name(p)) + (chosen ? " ✓" : "");
+                name.Gravity = GravityFlags.Center;
+                name.SetPadding(0, Dp(8), 0, 0);
+                card.AddView(name);
+                card.Click += (s, e) =>
+                {
+                    _chosenPicture = p;
+                    _pictureTile.Picture = p;
+                    _pictureName.Text = Tr.T(VehicleDrawer.Name(p));
+                    AppState.Settings.VehiclePicture = p.ToString();
+                    AppState.Settings.Save();
+                    sheet.Close();
+                };
+                row.AddView(card, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { LeftMargin = Dp(6), RightMargin = Dp(6), BottomMargin = Dp(12) });
+            }
+            sheet.Button(Tr.T("Done"), null, Sheet.Kind.Quiet).Show();
+        }
+
         private void PickAutoBackupFolder()
         {
             var intent = new Intent(Intent.ActionOpenDocumentTree);
@@ -663,13 +710,26 @@ namespace AgOpenGPS.Droid
 
             page = Section(Tr.T("Vehicle"));
             page.AddView(Ui.Heading(this, Tr.T("Vehicle picture on the map")));
-            _vehiclePicture = new Spinner(this);
-            var picAdapter = new ArrayAdapter<string>(this, global::Android.Resource.Layout.SimpleSpinnerItem,
-                VehicleDrawer.All.Select(p => Tr.T(VehicleDrawer.Name(p))).ToList());
-            picAdapter.SetDropDownViewResource(global::Android.Resource.Layout.SimpleSpinnerDropDownItem);
-            _vehiclePicture.Adapter = picAdapter;
-            _vehiclePicture.SetSelection(Math.Max(0, Array.IndexOf(VehicleDrawer.All, VehicleDrawer.Parse(AppState.Settings.VehiclePicture))), false);
-            page.AddView(_vehiclePicture);
+            // The picture in use, with its name; tapping opens the choice with big pictures.
+            _chosenPicture = VehicleDrawer.Parse(AppState.Settings.VehiclePicture);
+            var pictureRow = new LinearLayout(this) { Orientation = Orientation.Horizontal, Clickable = true };
+            pictureRow.SetGravity(GravityFlags.CenterVertical);
+            pictureRow.SetPadding(Dp(8), Dp(8), Dp(8), Dp(8));
+            var rowBg = new global::Android.Graphics.Drawables.GradientDrawable();
+            rowBg.SetColor(Color.White);
+            rowBg.SetStroke(Dp(1), Color.ParseColor("#CFD8DC"));
+            rowBg.SetCornerRadius(Dp(6));
+            pictureRow.Background = rowBg;
+            _pictureTile = new VehiclePictureView(this, _chosenPicture);
+            pictureRow.AddView(_pictureTile, new LinearLayout.LayoutParams(Dp(64), Dp(64)) { RightMargin = Dp(14) });
+            _pictureName = Ui.Text(this, 17, false, "#212121");
+            _pictureName.Text = Tr.T(VehicleDrawer.Name(_chosenPicture));
+            pictureRow.AddView(_pictureName, Ui.Weight(1));
+            TextView change = Ui.Text(this, 15, true, "#00796B");
+            change.Text = Tr.T("Change ›");
+            pictureRow.AddView(change);
+            pictureRow.Click += (s, e) => ChooseVehiclePicture();
+            page.AddView(pictureRow, new LinearLayout.LayoutParams(Dp(460), ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(6) });
             page.AddView(Ui.Hint(this, Tr.T("\"Tractor and implement\" draws the implement at its real width and place, from the implement settings.")));
             page.AddView(Ui.Heading(this, Tr.T("Antenna")));
             page.AddView(Ui.Hint(this, Tr.T("Metres. Measure from the middle of the rear axle. Left / behind = negative.")));
