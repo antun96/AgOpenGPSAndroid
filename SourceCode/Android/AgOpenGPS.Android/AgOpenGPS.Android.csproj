@@ -8,8 +8,8 @@
     <RootNamespace>AgOpenGPS.Droid</RootNamespace>
     <ApplicationId>hr.centriranje.app</ApplicationId>
     <ApplicationTitle>Centriranje</ApplicationTitle>
-    <ApplicationVersion>47</ApplicationVersion>
-    <ApplicationDisplayVersion>0.16.0</ApplicationDisplayVersion>
+    <ApplicationVersion>48</ApplicationVersion>
+    <ApplicationDisplayVersion>0.16.1</ApplicationDisplayVersion>
     <!-- One APK for ARM tablets (most) and x86_64 (Chromebooks, emulators). -->
     <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
@@ -23,6 +23,7 @@
   <ItemGroup>
     <AndroidAsset Include="..\..\..\docs\user-guide.en.md" Link="Assets\user-guide.en.md" />
     <AndroidAsset Include="..\..\..\docs\user-guide.hr.md" Link="Assets\user-guide.hr.md" />
+    <AndroidAsset Include="..\..\..\docs\help-images\*.png" Link="Assets\help-images\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

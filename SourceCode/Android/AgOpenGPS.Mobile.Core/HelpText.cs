@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -15,6 +16,44 @@ namespace AgOpenGPS.Mobile.Core
         private static readonly Regex Italic = new Regex(@"(?<![\*\w])\*(?!\s)(.+?)(?<!\s)\*(?![\*\w])");
         private static readonly Regex Code = new Regex(@"`([^`]+)`");
         private static readonly Regex Numbered = new Regex(@"^(\d+)\.\s+(.*)$");
+        private static readonly Regex Image = new Regex(@"^!\[(.*?)\]\(([\w.\-]+)\)$");
+
+        /// <summary>A chapter of the guide: its title and its text (from one "## " heading to the next).</summary>
+        public sealed class Chapter
+        {
+            public string Title;
+            public string Markdown;
+        }
+
+        /// <summary>
+        /// The guide split at its "## " headings. The text before the first one (the title and the
+        /// introduction) is the first chapter, named after the "# " title.
+        /// </summary>
+        public static List<Chapter> Chapters(string markdown)
+        {
+            var chapters = new List<Chapter>();
+            var current = new Chapter { Title = "", Markdown = "" };
+            var sb = new StringBuilder();
+            foreach (string raw in (markdown ?? "").Replace("\r\n", "\n").Split('\n'))
+            {
+                string t = raw.TrimStart();
+                if (t.StartsWith("## "))
+                {
+                    current.Markdown = sb.ToString();
+                    if (current.Markdown.Trim().Length > 0) chapters.Add(current);
+                    current = new Chapter { Title = t.Substring(3).Trim() };
+                    sb.Clear();
+                }
+                else if (t.StartsWith("# ") && current.Title.Length == 0)
+                {
+                    current.Title = t.Substring(2).Trim();
+                }
+                sb.Append(raw).Append('\n');
+            }
+            current.Markdown = sb.ToString();
+            if (current.Markdown.Trim().Length > 0) chapters.Add(current);
+            return chapters;
+        }
 
         public static string MarkdownToHtml(string markdown)
         {
@@ -36,7 +75,14 @@ namespace AgOpenGPS.Mobile.Core
                 int indent = line.Length - line.TrimStart().Length;
                 string t = line.TrimStart();
 
-                if (t.StartsWith("### ")) html.Append("<h4>").Append(Inline(t.Substring(4))).Append("</h4>");
+                if (Image.Match(t) is Match img && img.Success)
+                {
+                    // A picture on its own line: ![caption](file.png), drawn by the screen; the caption below it.
+                    html.Append("<img src=\"").Append(WebUtility.HtmlEncode(img.Groups[2].Value)).Append("\"><br>");
+                    if (img.Groups[1].Value.Length > 0) html.Append("<i>").Append(Inline(img.Groups[1].Value)).Append("</i><br>");
+                    lastWasText = true;
+                }
+                else if (t.StartsWith("### ")) html.Append("<h4>").Append(Inline(t.Substring(4))).Append("</h4>");
                 else if (t.StartsWith("## ")) html.Append("<h3>").Append(Inline(t.Substring(3))).Append("</h3>");
                 else if (t.StartsWith("# ")) html.Append("<h2>").Append(Inline(t.Substring(2))).Append("</h2>");
                 else if (t.StartsWith("- ") || t.StartsWith("* "))

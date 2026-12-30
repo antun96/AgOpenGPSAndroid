@@ -43,6 +43,23 @@ Up to version 0.14 the app was called *AgOpenGPS*. Centriranje installs as a new
 - **☰ Menu** (top right): **Records**, **Settings** and **Help**.
 - **Leaving the app**: with **Home** the connection keeps running in the background (with a notification). Swiping the app away from the recent apps, or **Disconnect**, ends it.
 
+## What the map shows
+
+![What the lines and colours on the map mean (night colours; by day they are darker)](map-lines.en.png)
+
+- **Green line**: the field boundary.
+- **Orange dashed line**: the headland line. Between it and the boundary is the headland, where you turn. It also runs round obstacles.
+- **Purple area**: an obstacle (pond, trees, pole), with its own orange dashed headland ring.
+- **Blue line with A and B**: the line you recorded (pass 0).
+- **Thick yellow line**: the pass you are driving now; the lightbar and the number at the top guide you onto it.
+- **Thin grey lines**: the other passes, one implement width apart.
+- **Two thin orange lines**: a tramline, the sprayer's wheel tracks.
+- **Green area**: worked ground. **Red**: worked twice (overlap).
+- **White arrow**: the tractor. The **white dot** ahead of it is where the lightbar steers you.
+- **Round pins with a letter**: field markers (stone, wet spot, pole...). Tap one to see or change it.
+- While recording: the boundary being driven is **light blue** (corners as light blue dots); a line being driven is **red-orange** from A.
+- While editing a boundary on the map: **yellow** corners to drag and **+** in the middle of each edge.
+
 ## Implements
 
 Save every implement once, with its name, full **width**, **overlap** (passes are width minus overlap apart), where it works behind and beside the tractor, and if you like its own **headland width** and **usual work** (e.g. *Sowing*). **Settings → Implement** lists them: tap one to edit it, **Use** to put it on the tractor, **+ New implement** to add one.
@@ -141,6 +158,14 @@ On the **Drive** tab press **📍 Mark a spot** and choose **Stone**, **Wet spot
 
 With *Work off in the headland, on again in the main part*, Work switches off when the implement enters the headland and on again when it is back in the main part (the button shows **Work: headland** meanwhile). This happens only after you switched Work on yourself; switching it off by hand stops the automatic.
 
+### How wide?
+
+The headland must be a **whole number of passes** wide (pass = implement width minus overlap), or a narrow strip is left over. Take enough passes to turn comfortably: usually **2 passes** with a short mounted implement, **3** with a long or trailed one. For a sprayer, one full sprayer width.
+
+![Example: 3 m seed drill, 3 passes = 9 m](headland-width.en.png)
+
+*Example:* a 3 m seed drill, and the tractor needs about 10 m to turn round. 2 passes (6 m) is too tight, 3 passes (**9 m**) is comfortable. Work the main part first, then drive the 3 headland rounds, round 1 next to the edge.
+
 ### Headland per field
 
 On the **Field** tab, **Headland...** sets the headland for the open field:
@@ -150,6 +175,20 @@ On the **Field** tab, **Headland...** sets the headland for the open field:
 - **Back to the same width all round** drops the field's own line and uses the width from Settings again.
 
 Obstacles keep a headland ring of the width from Settings. A field's own line is dropped when a new boundary no longer fits round it.
+
+### Example: headland only on the two narrow ends
+
+![A 300 × 90 m field: 9 m headland at the west and east ends, none along the long sides](headland-ends.en.png)
+
+A long field, 300 m east-west and 90 m north-south, worked with a 3 m drill. You drive east-west and turn at the two narrow ends.
+
+1. Record an A-B line along the long south side, so the passes run lengthwise.
+2. **Headland...** → **Width per side**. The list shows *North side, 300 m*, *East side, 90 m*, *South side, 300 m*, *West side, 90 m*.
+3. Type **9** for the two short sides (east and west), **0** for the two long sides (north and south). **Save**.
+4. The dashed line now crosses the field 9 m in from each end only. With *Work off in the headland*, Work switches off as you reach an end and on again after the turn.
+5. At the end, drive 3 rounds at each end to work the headland.
+
+If an end is crooked, it can show as two or three short sides: give each of them 9. Or use **Edit the headland line on the map**.
 
 ## Job log
 

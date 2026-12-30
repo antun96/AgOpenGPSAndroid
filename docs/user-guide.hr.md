@@ -43,6 +43,23 @@ Do inačice 0.14 aplikacija se zvala *AgOpenGPS*. Centriranje se instalira kao n
 - **☰ Izbornik** (gore desno): **Evidencija**, **Postavke** i **Pomoć**.
 - **Izlaz iz aplikacije**: s **Početnim zaslonom** veza radi dalje u pozadini (uz obavijest). Povlačenjem aplikacije iz nedavnih aplikacija ili s **Odspoji** ona završava.
 
+## Što prikazuje karta
+
+![Značenje crta i boja na karti (noćne boje; danju su tamnije)](map-lines.hr.png)
+
+- **Zelena crta**: međa parcele.
+- **Narančasta isprekidana crta**: crta uvrtina. Između nje i međe su uvrtine, gdje okrećete. Ide i oko prepreka.
+- **Ljubičasta površina**: prepreka (bara, stabla, stup), s vlastitim narančastim isprekidanim pojasom uvrtina.
+- **Plava crta s A i B**: linija koju ste snimili (prohod 0).
+- **Debela žuta crta**: prohod koji sada vozite; svjetlosna traka i broj na vrhu vode vas na nju.
+- **Tanke sive crte**: ostali prohodi, jednu širinu priključka jedan od drugoga.
+- **Dvije tanke narančaste crte**: tehnološki trag, tragovi kotača prskalice.
+- **Zelena površina**: obrađeno. **Crvena**: obrađeno dvaput (preklop).
+- **Bijela strelica**: traktor. **Bijela točka** ispred nje je mjesto kamo vas svjetlosna traka usmjerava.
+- **Okrugle oznake sa slovom**: oznake na parceli (kamen, mokro mjesto, stup...). Dodirnite oznaku da je vidite ili promijenite.
+- Tijekom snimanja: međa koja se vozi je **svijetloplava** (kutovi kao svijetloplave točke); linija koja se vozi je **crvenonarančasta** od A.
+- Tijekom uređivanja međe na karti: **žuti** kutovi za povlačenje i **+** na sredini svake stranice.
+
 ## Priključci
 
 Svaki priključak spremite jednom, s nazivom, punom **širinom**, **preklopom** (prohodi su razmaknuti za širinu umanjenu za preklop), gdje radi iza i pokraj traktora te po želji vlastitom **širinom uvrtina** i **uobičajenim radom** (npr. *Sjetva*). **Postavke → Priključak** ih prikazuje: dodirom ga uređujete, **Koristi** ga stavlja na traktor, **+ Novi priključak** dodaje novi.
@@ -141,6 +158,14 @@ Na kartici **Vožnja** pritisnite **📍 Označi mjesto** i odaberite **Kamen**,
 
 Uz *Rad se isključuje na uvrtinama i ponovno uključuje u glavnom dijelu*, Rad se isključuje kad priključak uđe u uvrtine i ponovno uključuje kad se vrati u glavni dio (gumb u međuvremenu pokazuje **Rad: uvrtine**). To vrijedi samo nakon što ste sami uključili Rad; ručno isključivanje zaustavlja automatiku.
 
+### Koliko široko?
+
+Uvrtine moraju biti široke **cijeli broj prohoda** (prohod = širina priključka minus preklop), inače ostane uska traka. Uzmite dovoljno prohoda za udoban okret: obično **2 prohoda** s kratkim nošenim priključkom, **3** s dugim ili vučenim. Za prskalicu jedna puna širina prskalice.
+
+![Primjer: sijačica 3 m, 3 prohoda = 9 m](headland-width.hr.png)
+
+*Primjer:* sijačica od 3 m, a traktoru treba oko 10 m za okret. 2 prohoda (6 m) su preusko, 3 prohoda (**9 m**) su udobno. Najprije obradite glavni dio, zatim odvezite 3 kruga uvrtina, krug 1 uz rub.
+
 ### Uvrtine po parceli
 
 Na kartici **Parcela**, **Uvrtine...** postavlja uvrtine otvorene parcele:
@@ -150,6 +175,20 @@ Na kartici **Parcela**, **Uvrtine...** postavlja uvrtine otvorene parcele:
 - **Natrag na istu širinu svuda** uklanja vlastitu crtu parcele i ponovno koristi širinu iz Postavki.
 
 Prepreke zadržavaju pojas uvrtina širine iz Postavki. Vlastita crta parcele uklanja se kad nova međa više ne stane oko nje.
+
+### Primjer: uvrtine samo na dva uska kraja
+
+![Parcela 300 × 90 m: uvrtine 9 m na zapadnom i istočnom kraju, bez uvrtina uz duge strane](headland-ends.hr.png)
+
+Duga parcela, 300 m istok-zapad i 90 m sjever-jug, sijačica od 3 m. Vozite istok-zapad i okrećete na dva uska kraja.
+
+1. Snimite A-B liniju uz dugu južnu stranu, da prohodi idu po dužini.
+2. **Uvrtine...** → **Širina po stranama**. Popis pokazuje *Sjeverna strana, 300 m*, *Istočna strana, 90 m*, *Južna strana, 300 m*, *Zapadna strana, 90 m*.
+3. Upišite **9** za dvije kratke strane (istočnu i zapadnu), **0** za dvije duge (sjevernu i južnu). **Spremi**.
+4. Isprekidana crta sada prelazi parcelu samo 9 m od svakog kraja. Uz *Rad se isključuje na uvrtinama*, Rad se isključi kad dođete do kraja i ponovno uključi nakon okreta.
+5. Na kraju odvezite 3 kruga na svakom kraju da obradite uvrtine.
+
+Ako je kraj kriv, može se pokazati kao dvije ili tri kratke strane: svakoj upišite 9. Ili koristite **Uredi crtu uvrtina na karti**.
 
 ## Dnevnik poslova
 
