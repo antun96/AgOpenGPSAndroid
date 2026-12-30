@@ -207,7 +207,7 @@ namespace AgOpenGPS.Droid
             Guidance.HeadlandWidth = Settings.HeadlandWidthMeters;
             Guidance.TramTrackWidth = Settings.TramTrackMeters;
             Guidance.AutoHeadland = Settings.AutoHeadland;
-            Palette.SetDay(Settings.DayColours);
+            Palette.SetDay(Settings.AutoColours ? SunSaysDay() ?? Palette.Day : Settings.DayColours);
             Tr.SetLanguage(Settings.Language);
             if (_context != null) ApplyPlanter();
             if (Map != null) Map.UrlTemplate = string.IsNullOrWhiteSpace(Settings.MapUrl) ? MapTiles.DefaultUrl : Settings.MapUrl;
@@ -559,6 +559,26 @@ namespace AgOpenGPS.Droid
                 SaveCoverage();
                 Jobs?.Save();
             }
+            // Automatic colours: checked once a minute (the screen rebuilds when they change).
+            if (Settings != null && Settings.AutoColours && (DateTime.UtcNow - _lastSunCheck).TotalSeconds >= 60)
+            {
+                _lastSunCheck = DateTime.UtcNow;
+                bool? day = SunSaysDay();
+                if (day.HasValue) Palette.SetDay(day.Value);
+            }
+            if (_context != null) AutoBackup.Tick(_context);
+        }
+
+        private static DateTime _lastSunCheck = DateTime.MinValue;
+
+        /// <summary>Day (true) or night by the sun at the tractor, or at the open field; null when the place is not known.</summary>
+        private static bool? SunSaysDay()
+        {
+            GnssFix fix = Guidance.GetSnapshot().Fix;
+            double lat, lon;
+            if (fix != null && fix.HasPosition) { lat = fix.Latitude; lon = fix.Longitude; }
+            else if (Fields?.Active == null || !Fields.Active.TryGetCentre(out lat, out lon)) return null;
+            return Sun.IsDay(lat, lon, DateTime.UtcNow);
         }
 
         /// <summary>Forgets the worked area of the open field.</summary>

@@ -21,7 +21,7 @@ Do inačice 0.14 aplikacija se zvala *AgOpenGPS*. Centriranje se instalira kao n
 
 1. Uparite ESP32 ili Pi u Bluetooth postavkama Androida (**Postavke → Prijemnik → Upari...** ih otvara).
 2. Otvorite **☰ Izbornik → Postavke**. Odjeljci su popisani lijevo; dodirnite jedan da ga vidite:
-   - **Jezik**: Sustav, English ili Hrvatski. **Boje**: *Noć* (tamno) ili *Dan* (svijetlo, za jako sunce).
+   - **Jezik**: Sustav, English ili Hrvatski. **Boje**: *Noć* (tamno), *Dan* (svijetlo, za jako sunce) ili *Automatski* (dnevne boje od malo prije izlaska do malo poslije zalaska sunca, na mjestu traktora).
    - **Prijemnik**: odaberite upareni uređaj. *Automatski se spoji* spaja se pri svakom pokretanju.
    - **Priključak**: svaki priključak spremite jednom (vidi *Priključci* niže).
    - **Vozilo**: položaj antene, mjereno od sredine stražnje osovine (lijevo i iza su negativni). Ako niste sigurni, ostavite 0.
@@ -241,6 +241,14 @@ Kad red postane crven tijekom sjetve, oglasi se kratki zvuk i zaslon pokaže koj
 
 **Postavke → Zvučna upozorenja**: rub parcele ispred, izlazak s parcele, RTK Fix izgubljen i ponovno tu, korekcije prestale, veza izgubljena, izvan linije. Svako se oglasi jednom po događaju, i kad je tablet utišan. **Probni zvuk** provjerava glasnoću.
 
+### Upravljanje po zvuku
+
+**Postavke → Zvučna upozorenja → Zvučno navođenje**: kratki zvučni signali koji su sve brži što ste dalje od linije, pa možete gledati parcelu umjesto zaslona.
+
+- **Visok ton**: skrenite desno. **Nizak ton**: skrenite lijevo.
+- Tiho unutar postavljene udaljenosti od linije (npr. 10 cm) i kad ste daleko (promjena prohoda, okretanje).
+- Samo uz RTK Fix i u vožnji. Glasnoća je glasnoća medija na tabletu.
+
 ## Satelitska karta
 
 **Postavke → Karta**. Kvadrati karte preuzimaju se jednom i čuvaju na tabletu. **Preuzmi kartu za otvorenu parcelu** unaprijed preuzima cijelu parcelu (najbolje preko Wi-Fi mreže), pa karta radi i bez interneta.
@@ -248,6 +256,17 @@ Kad red postane crven tijekom sjetve, oglasi se kratki zvuk i zaslon pokaže koj
 ## Sigurnosna kopija
 
 **Postavke → Sigurnosna kopija → Spremi kopiju** (ili **Evidencija → Podaci → Spremi sve**) sprema jednu datoteku sa svime: postavke, parcele, linije, poslovi s proizvodima i bilješkama, tragovi i obrađene površine. **Vrati** na drugom tabletu zamjenjuje sve na njemu, pa poslovi ostaju povezani s parcelama. Starije kopije (postavke i parcele) i dalje rade. Datoteka sadrži NTRIP lozinku: čuvajte je privatno.
+
+### Automatska sigurnosna kopija
+
+**Postavke → Sigurnosna kopija → Automatska sigurnosna kopija**: aplikacija sama sprema kopiju svaki dan i nakon svakog posla.
+
+1. Uključite je i odaberite mapu na tabletu (npr. napravite *Documents/Centriranje*).
+2. Odmah se napravi prva kopija; ispod piše kada je bila zadnja.
+
+- Mapa je izvan aplikacije, pa kopije ostaju i ako se aplikacija deinstalira.
+- Čuva se 10 najnovijih automatskih kopija; vaše vlastite datoteke u mapi se ne diraju.
+- Vraćanje: **Vrati** i odaberite najnoviju datoteku *Centriranje auto ...*.
 
 ## Simulator
 

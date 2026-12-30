@@ -489,3 +489,8 @@ $RECYCLE.BIN/
 SourceCode/ResXManager.config.xml
 
 .MyClaudeDocs/
+
+# Release signing key: never commit it (public repository).
+SourceCode/Android/AgOpenGPS.Android/signing/
+*.keystore
+*.jks

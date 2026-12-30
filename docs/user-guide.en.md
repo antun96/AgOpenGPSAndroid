@@ -21,7 +21,7 @@ Up to version 0.14 the app was called *AgOpenGPS*. Centriranje installs as a new
 
 1. Pair the ESP32 or Pi in Android's Bluetooth settings (**Settings → Receiver → Pair...** opens them).
 2. Open **☰ Menu → Settings**. The sections are listed on the left; tap one to see it:
-   - **Language**: System, English or Hrvatski. **Colours**: *Night* (dark) or *Day* (light, for bright sun).
+   - **Language**: System, English or Hrvatski. **Colours**: *Night* (dark), *Day* (light, for bright sun) or *Automatic* (day colours from a little before sunrise to a little after sunset, at the tractor's position).
    - **Receiver**: pick the paired device. *Connect automatically* connects at every start.
    - **Implement**: save each implement once (see *Implements* below).
    - **Vehicle**: where the antenna sits, measured from the middle of the rear axle (left and behind are negative). Leave 0 if unsure.
@@ -241,6 +241,14 @@ When a row turns red while sowing, a short sound plays and the screen says which
 
 **Settings → Sound alerts**: field edge ahead, left the field, RTK Fix lost and back, corrections stopped, connection lost, off the line. Each sounds once per event, also with the tablet on silent. **Test sound** checks the volume.
 
+### Steering by ear
+
+**Settings → Sound alerts → Guidance beeps**: short beeps that come faster the further you are off the line, so you can watch the field instead of the screen.
+
+- **High tone**: steer right. **Low tone**: steer left.
+- Quiet within the set distance of the line (e.g. 10 cm), and when far off (changing passes, turning).
+- Only with RTK Fix and when moving. Loudness is the tablet's media volume.
+
 ## Satellite map
 
 **Settings → Map**. Map squares are downloaded once and kept on the tablet. **Download map for the open field** fetches the whole field in advance (best over Wi-Fi), so the map also works without internet.
@@ -248,6 +256,17 @@ When a row turns red while sowing, a short sound plays and the screen says which
 ## Backup
 
 **Settings → Backup → Save backup** (or **Records → Data → Back up everything**) writes one file with everything: settings, fields, lines, jobs with products and notes, tracks and worked areas. **Restore** on another tablet replaces everything there with it, so jobs stay linked to their fields. Older backup files (settings and fields) still work. The file contains the NTRIP password: keep it private.
+
+### Automatic backup
+
+**Settings → Backup → Automatic backup**: the app saves a backup by itself every day and after each job.
+
+1. Switch it on and choose a folder on the tablet (e.g. create *Documents/Centriranje*).
+2. The first backup is made at once; below it says when the last one was.
+
+- The folder is outside the app, so the backups stay even if the app is uninstalled.
+- The newest 10 automatic backups are kept; your own files in the folder are not touched.
+- To restore: **Restore** and pick the newest *Centriranje auto ...* file.
 
 ## Simulator
 

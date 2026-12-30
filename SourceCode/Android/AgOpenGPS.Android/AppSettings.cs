@@ -30,6 +30,13 @@ namespace AgOpenGPS.Droid
             ShowRawLog = Bool("ui.rawlog", false);
             Language = Str("ui.language", Tr.System);
             DayColours = Bool("ui.dayColours", false);
+            AutoColours = Bool("ui.autoColours", false);
+            GuidanceBeeps = Bool("beeps.on", false);
+            BeepQuietCm = Str("beeps.quiet", "10");
+            AutoBackupEnabled = Bool("backup.auto", false);
+            AutoBackupFolder = Str("backup.folder", "");
+            AutoBackupError = Str("backup.error", "");
+            AutoBackupLastUtc = long.TryParse(Str("backup.last", ""), out long ticks) ? new System.DateTime(ticks, System.DateTimeKind.Utc) : System.DateTime.MinValue;
             HeadlandWidth = Str("headland.width", "0");
             TramTrack = Str("tram.track", "1.8");
             AutoHeadland = Bool("headland.auto", true);
@@ -69,6 +76,28 @@ namespace AgOpenGPS.Droid
         public string Language;
         /// <summary>Light colours for bright sun; dark (false) for night.</summary>
         public bool DayColours;
+        /// <summary>Day or night colours by themselves, from sunrise and sunset at the tractor.</summary>
+        public bool AutoColours;
+        /// <summary>Steering beeps (high = steer right, low = steer left), quiet within BeepQuietCm of the line.</summary>
+        public bool GuidanceBeeps;
+        public string BeepQuietCm;
+        public double BeepQuietMeters => ParseMeters(BeepQuietCm, 10) / 100.0;
+        /// <summary>Automatic backups into a folder picked once (a document tree URI).</summary>
+        public bool AutoBackupEnabled;
+        public string AutoBackupFolder, AutoBackupError;
+        public System.DateTime AutoBackupLastUtc;
+
+        /// <summary>Saves only the automatic backup's own state (from the background, after a backup).</summary>
+        public void SaveAutoBackupState()
+        {
+            _prefs.Edit()
+                .PutString("backup.last", AutoBackupLastUtc == System.DateTime.MinValue ? "" : AutoBackupLastUtc.Ticks.ToString(Inv))
+                .PutString("backup.error", AutoBackupError ?? "")
+                .Commit();
+        }
+
+        /// <summary>Settings that belong to this tablet and are not carried in backups.</summary>
+        private static bool TabletOnly(string key) => key == "bt.address" || key.StartsWith("backup.", System.StringComparison.Ordinal);
         /// <summary>Headland width in metres as typed; 0 = no headland.</summary>
         public string HeadlandWidth;
         /// <summary>Wheel spacing of the sprayer (tramline tracks), metres, as typed.</summary>
@@ -113,7 +142,7 @@ namespace AgOpenGPS.Droid
             var d = new System.Collections.Generic.Dictionary<string, object>();
             foreach (var kv in _prefs.All)
             {
-                if (kv.Key == "bt.address") continue;
+                if (TabletOnly(kv.Key)) continue;
                 // Switches come out of Android as .NET bool (or Java Boolean): keep them switches, not text.
                 if (kv.Value is bool b) d[kv.Key] = b;
                 else if (kv.Value is Java.Lang.Boolean jb) d[kv.Key] = jb.BooleanValue();
@@ -128,7 +157,7 @@ namespace AgOpenGPS.Droid
             ISharedPreferencesEditor e = _prefs.Edit();
             foreach (var kv in values)
             {
-                if (kv.Key == "bt.address") continue;
+                if (TabletOnly(kv.Key)) continue;
                 bool isSwitch;
                 lock (BoolKeys) isSwitch = BoolKeys.Contains(kv.Key);
                 if (kv.Value is bool b) e.PutBoolean(kv.Key, b);
@@ -248,6 +277,11 @@ namespace AgOpenGPS.Droid
                 .PutBoolean("ui.rawlog", ShowRawLog)
                 .PutString("ui.language", Language)
                 .PutBoolean("ui.dayColours", DayColours)
+                .PutBoolean("ui.autoColours", AutoColours)
+                .PutBoolean("beeps.on", GuidanceBeeps)
+                .PutString("beeps.quiet", BeepQuietCm ?? "10")
+                .PutBoolean("backup.auto", AutoBackupEnabled)
+                .PutString("backup.folder", AutoBackupFolder ?? "")
                 .PutString("headland.width", HeadlandWidth)
                 .PutString("tram.track", TramTrack)
                 .PutBoolean("headland.auto", AutoHeadland)

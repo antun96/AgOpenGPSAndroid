@@ -67,8 +67,15 @@ dotnet publish AgOpenGPS.Android -c Release
 
 The APK is in `AgOpenGPS.Android/bin/Release/net10.0-android/publish/`.
 
-> The APK is signed with a debug key. A build from a different machine or CI run has a different
-> key, so Android asks you to uninstall the old version first. A proper release key comes later.
+**Release signing.** Release builds are signed with the app's own key when
+`AgOpenGPS.Android/signing/` holds `centriranje.keystore` (alias `centriranje`) and `password.txt`
+(the password on two lines: store password, then key password; the same for this key). That folder is
+**never committed** (the repository is public; `.gitignore` excludes it); the owner keeps a copy.
+Always the same key, so every update installs over the installed app and its data stays.
+Without the folder the build falls back to the machine's debug key, and Android then refuses the
+update until the old app is uninstalled (which deletes its data). The GitHub Actions artifact is
+signed with a CI debug key for the same reason: use it only for a first install.
+Check a build with `apksigner verify --print-certs`: the certificate SHA-256 starts with `8e77a0ee`.
 
 ## Using it
 

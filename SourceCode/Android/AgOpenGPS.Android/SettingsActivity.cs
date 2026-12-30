@@ -38,6 +38,9 @@ namespace AgOpenGPS.Droid
 
         private Spinner _devices;
         private Spinner _language, _colours;
+        private CheckBox _beeps, _autoBackup;
+        private EditText _beepQuiet;
+        private TextView _autoBackupStatus;
         private EditText _headlandWidth, _tramTrack;
         private CheckBox _autoHeadland;
         private bool _skipSave; // after a restore: the fields on screen still hold the old values
@@ -116,6 +119,10 @@ namespace AgOpenGPS.Droid
             s.TramTrack = _tramTrack.Text.Trim();
             s.AutoHeadland = _autoHeadland.Checked;
             s.DayColours = _colours.SelectedItemPosition == 1;
+            s.AutoColours = _colours.SelectedItemPosition == 2;
+            s.GuidanceBeeps = _beeps.Checked;
+            s.BeepQuietCm = _beepQuiet.Text.Trim();
+            s.AutoBackupEnabled = _autoBackup.Checked && !string.IsNullOrEmpty(s.AutoBackupFolder);
             if (s.RecordCoverage && !_recordCoverage.Checked) AppState.SetWorking(false); // switched off: stop and save
             s.RecordCoverage = _recordCoverage.Checked;
             s.ShowCoverage = _showCoverage.Checked;
@@ -170,6 +177,10 @@ namespace AgOpenGPS.Droid
             foreach (var kv in _alertBoxes) kv.Value.Checked = s.Alerts.Contains(kv.Key);
             _alertEdge.Text = s.AlertEdgeMeters;
             _alertOffLine.Text = s.AlertOffLineCm;
+            _beeps.Checked = s.GuidanceBeeps;
+            _beepQuiet.Text = s.BeepQuietCm;
+            _autoBackup.Checked = s.AutoBackupEnabled;
+            RenderAutoBackup();
             _headlandWidth.Text = s.HeadlandWidth;
             _tramTrack.Text = s.TramTrack;
             _autoHeadland.Checked = s.AutoHeadland;
@@ -419,10 +430,35 @@ namespace AgOpenGPS.Droid
 
         private void PickBackup() => DataBackup.Pick(this);
 
+        private void PickAutoBackupFolder()
+        {
+            var intent = new Intent(Intent.ActionOpenDocumentTree);
+            intent.AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission | ActivityFlags.GrantPersistableUriPermission);
+            StartActivityForResult(intent, AutoBackup.PickFolderRequest);
+        }
+
+        private void RenderAutoBackup()
+        {
+            if (_autoBackupStatus == null) return;
+            AppSettings s = AppState.Settings;
+            string folder = AutoBackup.FolderName(s.AutoBackupFolder);
+            _autoBackupStatus.Text = string.IsNullOrEmpty(folder) ? Tr.T("No folder chosen yet.")
+                : !string.IsNullOrEmpty(s.AutoBackupError) ? Tr.F("Folder: {0}. The last automatic backup failed: {1}", folder, s.AutoBackupError)
+                : s.AutoBackupLastUtc == DateTime.MinValue ? Tr.F("Folder: {0}. No automatic backup yet.", folder)
+                : Tr.F("Folder: {0}. Last automatic backup: {1}", folder, s.AutoBackupLastUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv));
+        }
+
         protected override void OnActivityResult(int requestCode, Result resultCode, Intent data)
         {
             base.OnActivityResult(requestCode, resultCode, data);
             if (FileSaver.HandleResult(this, requestCode, resultCode, data)) return;
+            if (AutoBackup.HandleResult(this, requestCode, resultCode, data))
+            {
+                _autoBackup.Checked = AppState.Settings.AutoBackupEnabled;
+                RenderAutoBackup();
+                _ui.PostDelayed(RenderAutoBackup, 3000); // the first backup runs in the background
+                return;
+            }
             DataBackup.HandleResult(this, requestCode, resultCode, data, () =>
             {
                 _skipSave = true; // the fields on screen still hold the old values
@@ -600,10 +636,10 @@ namespace AgOpenGPS.Droid
             page.AddView(Ui.Heading(this, Tr.T("Colours")));
             _colours = new Spinner(this);
             var colourAdapter = new ArrayAdapter<string>(this, global::Android.Resource.Layout.SimpleSpinnerItem,
-                new[] { Tr.T("Night (dark)"), Tr.T("Day (light, for bright sun)") });
+                new[] { Tr.T("Night (dark)"), Tr.T("Day (light, for bright sun)"), Tr.T("Automatic (by sunrise and sunset)") });
             colourAdapter.SetDropDownViewResource(global::Android.Resource.Layout.SimpleSpinnerDropDownItem);
             _colours.Adapter = colourAdapter;
-            _colours.SetSelection(AppState.Settings.DayColours ? 1 : 0, false);
+            _colours.SetSelection(AppState.Settings.AutoColours ? 2 : AppState.Settings.DayColours ? 1 : 0, false);
             page.AddView(_colours);
 
             page = Section(Tr.T("Receiver"));
@@ -665,6 +701,11 @@ namespace AgOpenGPS.Droid
             AlertBox(AlertKind.LinkLost, "Connection to the receiver lost");
             AlertBox(AlertKind.OffLine, "Off the line");
             _alertOffLine = Ui.Field(this, page, Tr.T("Off the line after (cm, for 2 s, when moving)"), InputTypes.ClassNumber | InputTypes.NumberFlagDecimal);
+            page.AddView(Ui.Heading(this, Tr.T("Steering by ear")));
+            _beeps = new CheckBox(this) { Text = Tr.T("Guidance beeps: faster the further off the line") };
+            page.AddView(_beeps);
+            page.AddView(Ui.Hint(this, Tr.T("High tone: steer right. Low tone: steer left. Only with RTK Fix and when moving; quiet when far off (changing passes). Loudness: the tablet's media volume.")));
+            _beepQuiet = Ui.Field(this, page, Tr.T("Quiet within (cm of the line)"), InputTypes.ClassNumber | InputTypes.NumberFlagDecimal);
             page.AddView(Ui.Button(this, Tr.T("Test sound"), () =>
             {
                 AppState.Sounds.Play(AlertKind.RtkLost);
@@ -742,6 +783,18 @@ namespace AgOpenGPS.Droid
             backup.AddView(Ui.Button(this, Tr.T("Save backup"), SaveBackup), Ui.Weight(1));
             backup.AddView(Ui.Button(this, Tr.T("Restore backup"), PickBackup), Ui.Weight(1));
             page.AddView(backup);
+
+            page.AddView(Ui.Heading(this, Tr.T("Automatic backup")));
+            _autoBackup = new CheckBox(this) { Text = Tr.T("Back up by itself: every day and after each job") };
+            _autoBackup.CheckedChange += (s, e) =>
+            {
+                if (e.IsChecked && string.IsNullOrEmpty(AppState.Settings.AutoBackupFolder)) PickAutoBackupFolder();
+            };
+            page.AddView(_autoBackup);
+            page.AddView(Ui.Hint(this, Tr.T("Into a folder you choose on the tablet (e.g. Documents/Centriranje). It stays when the app is uninstalled. The newest 10 are kept.")));
+            page.AddView(Ui.Button(this, Tr.T("Choose the folder..."), PickAutoBackupFolder));
+            _autoBackupStatus = Ui.Hint(this, "");
+            page.AddView(_autoBackupStatus);
 
             root.AddView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
             ShowSection(Math.Min(_section, _sections.Count - 1));

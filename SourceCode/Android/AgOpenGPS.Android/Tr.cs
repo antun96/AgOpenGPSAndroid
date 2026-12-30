@@ -778,6 +778,20 @@ namespace AgOpenGPS.Droid
             ["Line being recorded"] = "Linija koja se snima",
             ["Corner to drag (+ adds one)"] = "Kut za povlačenje (+ dodaje novi)",
             ["Nothing on the map yet"] = "Na karti još nema ničega",
+            // Automatic colours, steering by ear, automatic backup
+            ["Automatic (by sunrise and sunset)"] = "Automatski (prema izlasku i zalasku sunca)",
+            ["Steering by ear"] = "Upravljanje po zvuku",
+            ["Guidance beeps: faster the further off the line"] = "Zvučno navođenje: brže što ste dalje od linije",
+            ["High tone: steer right. Low tone: steer left. Only with RTK Fix and when moving; quiet when far off (changing passes). Loudness: the tablet's media volume."] = "Visok ton: skrenite desno. Nizak ton: skrenite lijevo. Samo uz RTK Fix i u vožnji; tiho kad ste daleko (promjena prohoda). Glasnoća: glasnoća medija na tabletu.",
+            ["Quiet within (cm of the line)"] = "Tiho unutar (cm od linije)",
+            ["Automatic backup"] = "Automatska sigurnosna kopija",
+            ["Back up by itself: every day and after each job"] = "Sama spremaj kopiju: svaki dan i nakon svakog posla",
+            ["Into a folder you choose on the tablet (e.g. Documents/Centriranje). It stays when the app is uninstalled. The newest 10 are kept."] = "U mapu koju odaberete na tabletu (npr. Documents/Centriranje). Ostaje i kad se aplikacija deinstalira. Čuva se 10 najnovijih.",
+            ["Choose the folder..."] = "Odaberi mapu...",
+            ["No folder chosen yet."] = "Mapa još nije odabrana.",
+            ["Folder: {0}. The last automatic backup failed: {1}"] = "Mapa: {0}. Zadnja automatska kopija nije uspjela: {1}",
+            ["Folder: {0}. No automatic backup yet."] = "Mapa: {0}. Još nema automatske kopije.",
+            ["Folder: {0}. Last automatic backup: {1}"] = "Mapa: {0}. Zadnja automatska kopija: {1}",
 };
     }
 }

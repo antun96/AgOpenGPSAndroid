@@ -43,6 +43,7 @@ namespace AgOpenGPS.Droid
         private LightbarView _lightbar;
         private LinearLayout _simPanel, _cornerRow, _editRow;
         private LegendView _legend;
+        private readonly GuidanceBeeper _beeper = new GuidanceBeeper();
         private Button _legendButton;
         private static bool _legendOpen; // kept across screen rebuilds (language or colour change)
         private Button _editBoundary, _editSave, _editUndo;
@@ -103,6 +104,12 @@ namespace AgOpenGPS.Droid
         {
             _refreshing = false;
             base.OnPause();
+        }
+
+        protected override void OnDestroy()
+        {
+            _beeper.Dispose();
+            base.OnDestroy();
         }
 
         // The connection is not stopped when this screen closes: it keeps running in the
@@ -1102,6 +1109,11 @@ namespace AgOpenGPS.Droid
         private void Render()
         {
             AppState.Tick();
+            if (_builtPalette != Palette.Version)
+            {
+                Recreate(); // automatic colours switched between day and night
+                return;
+            }
             if (AppState.LastAlertUtc != _shownAlertUtc && AppState.LastAlert != null)
             {
                 // The sound plays from AppState (also in the background); here the matching text.
@@ -1189,6 +1201,9 @@ namespace AgOpenGPS.Droid
                 double abs = Math.Abs(r.CrossTrackMeters * 100.0);
                 _xte.Text = FormatOffset(r.CrossTrackMeters);
                 _xte.SetTextColor(Color.ParseColor(!rtk ? "#90A4AE" : abs < 5 ? "#66BB6A" : abs < 15 ? "#FFCA28" : "#EF5350"));
+                // Steering by ear: only with RTK, when moving, and switched on in Settings.
+                bool beep = AppState.Settings.GuidanceBeeps && rtk && g.Fix != null && g.Fix.SpeedKmh > 1.5;
+                _beeper.Update(beep ? r.CrossTrackMeters : double.NaN, AppState.Settings.BeepQuietMeters);
                 double nudge = g.ActiveLine?.NudgeMeters ?? 0;
                 _lineInfo.Text = string.Format(Inv, Tr.T("{0}   pass {1}   {2:0.0}°{3}{4}"),
                     g.ActiveLine?.Name ?? Tr.T("Contour"), r.Pass, r.TravelLineHeading,

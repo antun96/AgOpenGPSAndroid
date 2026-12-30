@@ -8,8 +8,8 @@
     <RootNamespace>AgOpenGPS.Droid</RootNamespace>
     <ApplicationId>hr.centriranje.app</ApplicationId>
     <ApplicationTitle>Centriranje</ApplicationTitle>
-    <ApplicationVersion>49</ApplicationVersion>
-    <ApplicationDisplayVersion>0.16.2</ApplicationDisplayVersion>
+    <ApplicationVersion>50</ApplicationVersion>
+    <ApplicationDisplayVersion>0.16.3</ApplicationDisplayVersion>
     <!-- One APK for ARM tablets (most) and x86_64 (Chromebooks, emulators). -->
     <RuntimeIdentifiers>android-arm64;android-arm;android-x64</RuntimeIdentifiers>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
@@ -26,4 +26,14 @@
     <AndroidAsset Include="..\..\..\docs\help-images\*.png" Link="Assets\help-images\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- Release builds are signed with the app's own key when signing/ is present (never committed:
+       the repository is public). The same key every time, so updates install over the old app.
+       Without it the build falls back to the machine's debug key. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And Exists('$(MSBuildThisFileDirectory)signing\centriranje.keystore')">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(MSBuildThisFileDirectory)signing\centriranje.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>centriranje</AndroidSigningKeyAlias>
+    <AndroidSigningStorePass>file:$(MSBuildThisFileDirectory)signing\password.txt</AndroidSigningStorePass>
+    <AndroidSigningKeyPass>file:$(MSBuildThisFileDirectory)signing\password.txt</AndroidSigningKeyPass>
+  </PropertyGroup>
 </Project>
