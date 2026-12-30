@@ -156,6 +156,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 GeoPoint? next = i < n - 1 ? pts[i + 1] : closed ? pts[0] : (GeoPoint?)null;
                 result.Add(Geometry.OffsetPoint(pts[i], prev, next, offset));
             }
+            if (n > 2 && Math.Abs(offset) > 0.01) result = Untangle(pts, result, Math.Abs(offset), closed);
+            n = result.Count;
             if (closed && n >= 3)
             {
                 var head = new List<GeoPoint>();
@@ -175,6 +177,58 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 result.Add(Extend(result[result.Count - 2], result[result.Count - 1], extend));
             }
             return result;
+        }
+
+        /// <summary>
+        /// Cleans a moved line on the inside of bends, where moving further than the bend's radius
+        /// folds it over itself: points that came out closer to the original line than the offset
+        /// are dropped, and any loop left is cut out. Then it is a true parallel at that distance.
+        /// </summary>
+        internal static List<GeoPoint> Untangle(List<GeoPoint> original, List<GeoPoint> moved, double distance, bool closed)
+        {
+            double keep = distance * 0.97 - 0.05;
+            var kept = new List<GeoPoint>(moved.Count);
+            foreach (GeoPoint p in moved)
+            {
+                double d = double.MaxValue;
+                int n = original.Count;
+                for (int i = 0, last = closed ? n : n - 1; i < last; i++)
+                    d = Math.Min(d, Geometry.DistanceToSegment(p, original[i], original[(i + 1) % n]));
+                if (d >= keep) kept.Add(p);
+            }
+            if (kept.Count < 2) return moved.Count >= 2 ? new List<GeoPoint> { moved[0], moved[moved.Count - 1] } : moved;
+
+            // Remove loops: where two segments cross, skip what lies between them.
+            for (int guard = 0; guard < 50; guard++)
+            {
+                bool cut = false;
+                for (int i = 0; i + 1 < kept.Count && !cut; i++)
+                    for (int j = i + 2; j + 1 < kept.Count; j++)
+                    {
+                        if (Cross(kept[i], kept[i + 1], kept[j], kept[j + 1], out GeoPoint x))
+                        {
+                            kept.RemoveRange(i + 1, j - i);
+                            kept.Insert(i + 1, x);
+                            cut = true;
+                            break;
+                        }
+                    }
+                if (!cut) break;
+            }
+            return kept;
+        }
+
+        private static bool Cross(GeoPoint a, GeoPoint b, GeoPoint c, GeoPoint d, out GeoPoint x)
+        {
+            x = default;
+            double r1 = b.Easting - a.Easting, r2 = b.Northing - a.Northing, s1 = d.Easting - c.Easting, s2 = d.Northing - c.Northing;
+            double den = r1 * s2 - r2 * s1;
+            if (Math.Abs(den) < 1e-12) return false;
+            double t = ((c.Easting - a.Easting) * s2 - (c.Northing - a.Northing) * s1) / den;
+            double u = ((c.Easting - a.Easting) * r2 - (c.Northing - a.Northing) * r1) / den;
+            if (t <= 1e-9 || t >= 1 - 1e-9 || u <= 1e-9 || u >= 1 - 1e-9) return false;
+            x = new GeoPoint(a.Northing + r2 * t, a.Easting + r1 * t);
+            return true;
         }
 
         private static GeoPoint Extend(GeoPoint from, GeoPoint to, double by)

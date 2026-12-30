@@ -96,7 +96,18 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             return LocalPlane.Wrap360(along + (ccw ? 90 : -90));
         }
 
-        /// <summary>The sides of a simplified outline: runs of edges facing about the same way.</summary>
+        /// <summary>Directions are compared with the edge about this far back along the side.</summary>
+        public const double SideWindowMeters = 25;
+        /// <summary>Turning more than this within <see cref="SideWindowMeters"/> starts a new side.</summary>
+        public const double SideWindowTurnDegrees = 40;
+        /// <summary>Sides shorter than this (the pieces of a rounded corner) join a neighbouring side.</summary>
+        public const double MinSideMeters = 12;
+
+        /// <summary>
+        /// The sides of a simplified outline: runs of edges facing about the same way. A sharp corner,
+        /// or a rounded one (a quick turn within <see cref="SideWindowMeters"/>), starts a new side; a
+        /// long gentle bend stays one side.
+        /// </summary>
         public static List<FieldSide> Sides(IReadOnlyList<GeoPoint> corners)
         {
             int n = corners.Count;
@@ -104,45 +115,74 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             if (n < 3) return sides;
             bool ccw = CounterClockwise(corners);
             double[] facing = Enumerable.Range(0, n).Select(i => Facing(corners, i, ccw)).ToArray();
+            double[] length = Enumerable.Range(0, n).Select(i => corners[i].DistanceTo(corners[(i + 1) % n])).ToArray();
 
-            // Start where the direction changes most, so a side is not cut in two at corner 0.
+            // Start where the direction changes most within the window, so a side is not cut in two at corner 0.
+            double TurnAt(int i)
+            {
+                double back = 0, best = 0;
+                for (int k = 1; k < n && back < SideWindowMeters; k++)
+                {
+                    int r = (i - k + n) % n;
+                    back += length[r];
+                    best = Math.Max(best, Math.Abs(LocalPlane.AngleDiff(facing[i], facing[r])));
+                }
+                return best;
+            }
             int start = 0;
             double biggest = -1;
             for (int i = 0; i < n; i++)
             {
-                double turn = Math.Abs(LocalPlane.AngleDiff(facing[i], facing[(i + n - 1) % n]));
-                if (turn > biggest) { biggest = turn; start = i; }
+                double t = Math.Abs(LocalPlane.AngleDiff(facing[i], facing[(i + n - 1) % n])) + 0.001 * TurnAt(i);
+                if (t > biggest) { biggest = t; start = i; }
             }
-            FieldSide current = null;
+
+            var groups = new List<List<int>>();
+            List<int> current = null;
             for (int k = 0; k < n; k++)
             {
                 int i = (start + k) % n;
-                double len = corners[i].DistanceTo(corners[(i + 1) % n]);
-                double turn = Math.Abs(LocalPlane.AngleDiff(facing[i], facing[(i + n - 1) % n]));
-                if (current == null || turn > SideTurnDegrees)
+                bool split = current == null;
+                if (!split)
                 {
-                    current = new FieldSide { FirstEdge = i, LastEdge = i, FacingDegrees = facing[i], LengthMeters = len };
-                    sides.Add(current);
+                    // Sharp corner, or a quick turn compared with the edge about SideWindowMeters back in this side.
+                    split = Math.Abs(LocalPlane.AngleDiff(facing[i], facing[current[current.Count - 1]])) > SideTurnDegrees;
+                    double back = 0;
+                    for (int m = current.Count - 1; m >= 0 && !split; m--)
+                    {
+                        back += length[current[m]];
+                        if (Math.Abs(LocalPlane.AngleDiff(facing[i], facing[current[m]])) > SideWindowTurnDegrees) split = true;
+                        if (back >= SideWindowMeters) break;
+                    }
                 }
-                else
-                {
-                    current.LastEdge = i;
-                    current.LengthMeters += len;
-                }
+                if (split) { current = new List<int>(); groups.Add(current); }
+                current.Add(i);
             }
-            // Facing of a side: of its longest stretch, weighted by length.
-            foreach (FieldSide s in sides)
+
+            // Short pieces (a rounded corner) join the neighbour that faces closest to them.
+            double Len(List<int> g) => g.Sum(i => length[i]);
+            double Dir(List<int> g)
             {
                 double x = 0, y = 0;
-                for (int i = s.FirstEdge; ; i = (i + 1) % n)
-                {
-                    double len = corners[i].DistanceTo(corners[(i + 1) % n]);
-                    x += Math.Sin(facing[i] * Math.PI / 180) * len;
-                    y += Math.Cos(facing[i] * Math.PI / 180) * len;
-                    if (i == s.LastEdge) break;
-                }
-                s.FacingDegrees = LocalPlane.Wrap360(Math.Atan2(x, y) * 180 / Math.PI);
+                foreach (int i in g) { x += Math.Sin(facing[i] * Math.PI / 180) * length[i]; y += Math.Cos(facing[i] * Math.PI / 180) * length[i]; }
+                return LocalPlane.Wrap360(Math.Atan2(x, y) * 180 / Math.PI);
             }
+            while (groups.Count > 1)
+            {
+                int shortest = -1;
+                for (int g = 0; g < groups.Count; g++)
+                    if (Len(groups[g]) < MinSideMeters && (shortest < 0 || Len(groups[g]) < Len(groups[shortest]))) shortest = g;
+                if (shortest < 0) break;
+                int prev = (shortest + groups.Count - 1) % groups.Count, next = (shortest + 1) % groups.Count;
+                double d = Dir(groups[shortest]);
+                bool toPrev = Math.Abs(LocalPlane.AngleDiff(d, Dir(groups[prev]))) <= Math.Abs(LocalPlane.AngleDiff(d, Dir(groups[next])));
+                if (toPrev) groups[prev].AddRange(groups[shortest]);
+                else groups[next].InsertRange(0, groups[shortest]);
+                groups.RemoveAt(shortest);
+            }
+
+            foreach (List<int> g in groups)
+                sides.Add(new FieldSide { FirstEdge = g[0], LastEdge = g[g.Count - 1], FacingDegrees = Dir(g), LengthMeters = Len(g) });
             return sides;
         }
 
@@ -215,6 +255,14 @@ namespace AgOpenGPS.Mobile.Core.Guidance
     /// <summary>Lines made from a field rather than driven.</summary>
     public static class FieldLines
     {
+        private static double Signed(IReadOnlyList<GeoPoint> poly)
+        {
+            double signed = 0;
+            for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
+                signed += poly[j].Easting * poly[i].Northing - poly[i].Easting * poly[j].Northing;
+            return signed;
+        }
+
         /// <summary>The field's outline with the points that matter (a curved edge keeps its curve), on the field's plane.</summary>
         public static List<GeoPoint> Outline(Field field, LocalPlane plane) => HeadlandBuilder.Simplify(field.BoundaryLocal(plane), 0.3);
 
@@ -246,6 +294,12 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 edge.Add(corners[i]);
                 if (i == side.LastEdge) { edge.Add(corners[(i + 1) % n]); break; }
             }
+
+            // Ends that bend away from the side's main direction (a rounded corner) are left out.
+            bool ccwSide = Signed(corners) > 0;
+            double Facing(GeoPoint a, GeoPoint b) => LocalPlane.Wrap360(Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing) * 180 / Math.PI + (ccwSide ? 90 : -90));
+            while (edge.Count > 2 && Math.Abs(LocalPlane.AngleDiff(Facing(edge[0], edge[1]), side.FacingDegrees)) > 35) edge.RemoveAt(0);
+            while (edge.Count > 2 && Math.Abs(LocalPlane.AngleDiff(Facing(edge[edge.Count - 2], edge[edge.Count - 1]), side.FacingDegrees)) > 35) edge.RemoveAt(edge.Count - 1);
 
             // Inwards is left of a counter-clockwise outline (a negative offset), right of a clockwise one.
             double signed = 0;

@@ -155,5 +155,82 @@ namespace AgOpenGPS.Mobile.Core.Tests
             Assert.That(line.Points.Count, Is.GreaterThan(5));
             Assert.That(line.IsClosed, Is.False);
         }
+
+        /// <summary>A 300 x 90 m field driven with a point every metre and rounded corners (radius 10 m).</summary>
+        private static Field RoundedField()
+        {
+            var pts = new List<GeoPoint>();
+            void Arc(double cn, double ce, double from)
+            {
+                for (int k = 0; k <= 9; k++)
+                {
+                    double a = (from + k * 10) * Math.PI / 180;
+                    pts.Add(new GeoPoint(cn + 10 * Math.Sin(a), ce + 10 * Math.Cos(a)));
+                }
+            }
+            for (int e = 10; e < 290; e++) pts.Add(new GeoPoint(0, e));
+            Arc(10, 290, -90);
+            for (int nn = 10; nn < 80; nn++) pts.Add(new GeoPoint(nn, 300));
+            Arc(80, 290, 0);
+            for (int e = 290; e > 10; e--) pts.Add(new GeoPoint(90, e));
+            Arc(80, 10, 90);
+            for (int nn = 80; nn > 10; nn--) pts.Add(new GeoPoint(nn, 0));
+            Arc(10, 10, 180);
+            var b = new List<TrackPoint>();
+            foreach (GeoPoint g in pts) { Plane.ToWgs84(g, out double lat, out double lon); b.Add(new TrackPoint(lat, lon)); }
+            return new Field { Id = "r", Boundary = b };
+        }
+
+        [Test]
+        public void RoundedCornersStillGiveFourSides()
+        {
+            List<FieldSide> sides = FieldLines.Sides(RoundedField());
+            Assert.That(sides.Select(x => x.Compass), Is.EquivalentTo(new[] { "North", "East", "South", "West" }));
+        }
+
+        [Test]
+        public void LineAlongTheNorthSideStaysOnThatSide()
+        {
+            Field f = RoundedField();
+            List<FieldSide> sides = FieldLines.Sides(f);
+            AbLine line = FieldLines.AlongSide(f, sides.FindIndex(x => x.Compass == "North"), 6, "N");
+            LocalPlane fp = f.CreatePlane();
+            var pts = (line.Points.Count > 0 ? line.Points : new List<TrackPoint> { new TrackPoint(line.LatitudeA, line.LongitudeA), new TrackPoint(line.LatitudeB, line.LongitudeB) })
+                .Select(p => fp.ToLocal(p.Latitude, p.Longitude)).ToList();
+            Assert.That(pts.Min(p => p.Northing), Is.GreaterThan(80), "does not go round the corners and down the ends");
+            Assert.That(pts.Max(p => p.Easting) - pts.Min(p => p.Easting), Is.GreaterThan(250));
+        }
+
+        [Test]
+        public void FarPassesOnTheInsideOfABendDoNotFold()
+        {
+            // A U-shaped curve with a 20 m radius: pass 6 at 6 m spacing lies 36 m inside, past the centre.
+            var curve = new List<GeoPoint>();
+            for (int e = -100; e <= 0; e += 2) curve.Add(new GeoPoint(20, e));
+            for (int k = 1; k < 18; k++) { double a = (90 - k * 10) * Math.PI / 180; curve.Add(new GeoPoint(20 * Math.Sin(a), 20 * Math.Cos(a))); }
+            for (int e = 0; e >= -100; e -= 2) curve.Add(new GeoPoint(-20, e));
+            List<GeoPoint> pass = AbLine.OffsetPolyline(curve, 14, false, 0); // inside of the bend (right of travel here)
+            Assert.That(BoundaryEditor.CrossesItself(pass) && pass.Count > 3 ? HasRealCrossing(pass) : false, Is.False);
+            foreach (GeoPoint p in pass)
+            {
+                double d = double.MaxValue;
+                for (int i = 0; i + 1 < curve.Count; i++) d = Math.Min(d, Geometry.DistanceToSegment(p, curve[i], curve[i + 1]));
+                Assert.That(d, Is.GreaterThan(13.4), "every point is a pass width away from the line");
+            }
+        }
+
+        private static bool HasRealCrossing(List<GeoPoint> open)
+        {
+            for (int i = 0; i + 1 < open.Count; i++)
+                for (int j = i + 2; j + 1 < open.Count; j++)
+                {
+                    double d1 = X(open[j], open[j + 1], open[i]), d2 = X(open[j], open[j + 1], open[i + 1]);
+                    double d3 = X(open[i], open[i + 1], open[j]), d4 = X(open[i], open[i + 1], open[j + 1]);
+                    if (d1 * d2 < 0 && d3 * d4 < 0) return true;
+                }
+            return false;
+        }
+
+        private static double X(GeoPoint a, GeoPoint b, GeoPoint c) => (b.Easting - a.Easting) * (c.Northing - a.Northing) - (b.Northing - a.Northing) * (c.Easting - a.Easting);
     }
 }
