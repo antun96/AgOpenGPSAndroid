@@ -11,7 +11,7 @@ namespace AgOpenGPS.Mobile.Core
     /// </summary>
     public static class FeatureLock
     {
-        private const string AutoSteerHash = "bfeecbbbccc3047dc713d2eb67ce391b6604c03b5c70c19cf3a65ea75b1c8b2c";
+        private const string AutoSteerHash = "0aecfd297eaef2343fb713f7ac06b90208b43562c0e83852546ec3e64a56d372";
 
         /// <summary>True when the code unlocks AutoSteer (spaces ignored).</summary>
         public static bool UnlocksAutoSteer(string code)
