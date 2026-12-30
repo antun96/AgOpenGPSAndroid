@@ -214,6 +214,8 @@ namespace AgOpenGPS.Droid
                 _edHandleEdge.StrokeWidth = 3 * _density;
                 _edPlusText.TextSize = 16 * _density;
             }
+            // Snapping to the field edge reaches about a fingertip on the screen, whatever the zoom.
+            if (_lastScale > 0) ed.SnapMeters = 18 * _density / _lastScale;
             _cornerSpots.Clear();
             _middleSpots.Clear();
             List<GeoPoint> corners = ed.Corners;

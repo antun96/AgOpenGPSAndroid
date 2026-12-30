@@ -45,6 +45,8 @@ Up to version 0.14 the app was called *AgOpenGPS*. Centriranje installs as a new
 
 ## What the map shows
 
+The **Legend** button (in the map buttons on the right) opens a small card at the bottom left with what is on the map right now; **✕** or the button again closes it. All symbols:
+
 ![What the lines and colours on the map mean (night colours; by day they are darker)](map-lines.en.png)
 
 - **Green line**: the field boundary.
@@ -171,7 +173,7 @@ The headland must be a **whole number of passes** wide (pass = implement width m
 On the **Field** tab, **Headland...** sets the headland for the open field:
 
 - **Width per side**: each side of the field (e.g. *North side, 210 m*) gets its own width: wide at the ends where you turn, narrow or 0 along the long sides.
-- **Edit the headland line on the map**: drag its corners to where the headland should end.
+- **Edit the headland line on the map**: drag its corners to where the headland should end. A corner dragged near or past the field edge sticks to the edge (no headland at that spot); it can't go outside the field.
 - **Back to the same width all round** drops the field's own line and uses the width from Settings again.
 
 Obstacles keep a headland ring of the width from Settings. A field's own line is dropped when a new boundary no longer fits round it.

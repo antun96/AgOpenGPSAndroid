@@ -39,6 +39,19 @@ namespace AgOpenGPS.Mobile.Core.Guidance
 
         public LocalPlane Plane { get; }
 
+        /// <summary>
+        /// An outline the corners must stay inside (the field boundary, on <see cref="Plane"/>), or
+        /// null. A corner dragged outside it, or within <see cref="SnapMeters"/> of its edge, sticks
+        /// to the edge, just inside.
+        /// </summary>
+        public List<GeoPoint> Limit { get; set; }
+
+        /// <summary>How close to the limit's edge a corner snaps onto it, metres (set from the map zoom).</summary>
+        public double SnapMeters { get; set; } = 1.0;
+
+        /// <summary>How far inside the limit a snapped corner is put, so it still counts as inside.</summary>
+        public const double InsideMargin = 0.05;
+
         /// <summary>True while a new boundary is drawn (taps add corners at the end).</summary>
         public bool Drawing { get; }
 
@@ -60,6 +73,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         {
             lock (_lock)
             {
+                p = Constrain(p);
                 if (_corners.Count > 0 && _corners[_corners.Count - 1].DistanceTo(p) < MinCornerSpacingMeters) return false;
                 Remember();
                 _corners.Add(p);
@@ -85,7 +99,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             lock (_lock)
             {
                 if (index < 0 || index >= _corners.Count) return;
-                _corners[index] = p;
+                _corners[index] = Constrain(p);
                 Changed = true;
             }
         }
@@ -97,7 +111,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             {
                 if (edge < 0 || edge >= _corners.Count || _corners.Count < 2) return -1;
                 Remember();
-                _corners.Insert(edge + 1, p);
+                _corners.Insert(edge + 1, Constrain(p));
                 return edge + 1;
             }
         }
@@ -212,6 +226,47 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                     return new TrackPoint(lat, lon);
                 }).ToList();
             }
+        }
+
+        /// <summary>
+        /// The point kept inside <see cref="Limit"/>: outside it, or close to its edge, it moves onto
+        /// the nearest point of the edge, <see cref="InsideMargin"/> inside.
+        /// </summary>
+        public GeoPoint Constrain(GeoPoint p)
+        {
+            List<GeoPoint> limit = Limit;
+            if (limit == null || limit.Count < 3) return p;
+            bool inside = Geometry.Contains(limit, p);
+            GeoPoint q = NearestOnEdge(limit, p, out double dist);
+            if (inside && dist > SnapMeters) return p;
+            // Onto the edge, then a few centimetres inwards (towards p when inside, away from it when outside).
+            double de = p.Easting - q.Easting, dn = p.Northing - q.Northing, len = Math.Sqrt(de * de + dn * dn);
+            if (len < 1e-9)
+            {
+                // Exactly on the edge: step towards the middle of the outline.
+                double ce = limit.Average(x => x.Easting), cn = limit.Average(x => x.Northing);
+                de = ce - q.Easting; dn = cn - q.Northing; len = Math.Sqrt(de * de + dn * dn);
+                if (len < 1e-9) return q;
+            }
+            else if (!inside) { de = -de; dn = -dn; }
+            var snapped = new GeoPoint(q.Northing + dn / len * InsideMargin, q.Easting + de / len * InsideMargin);
+            return Geometry.Contains(limit, snapped) ? snapped : q;
+        }
+
+        private static GeoPoint NearestOnEdge(List<GeoPoint> poly, GeoPoint p, out double dist)
+        {
+            GeoPoint best = poly[0];
+            dist = double.MaxValue;
+            for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
+            {
+                GeoPoint a = poly[j], b = poly[i];
+                double de = b.Easting - a.Easting, dn = b.Northing - a.Northing, l2 = de * de + dn * dn;
+                double t = l2 < 1e-12 ? 0 : Math.Max(0, Math.Min(1, ((p.Easting - a.Easting) * de + (p.Northing - a.Northing) * dn) / l2));
+                var q = new GeoPoint(a.Northing + dn * t, a.Easting + de * t);
+                double d = q.DistanceTo(p);
+                if (d < dist) { dist = d; best = q; }
+            }
+            return best;
         }
 
         private void Remember()

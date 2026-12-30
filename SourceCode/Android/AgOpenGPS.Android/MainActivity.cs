@@ -42,6 +42,9 @@ namespace AgOpenGPS.Droid
         private TextView _fixBadge, _fixInfo, _xte, _lineInfo, _edge, _accuracy, _recordInfo, _stats;
         private LightbarView _lightbar;
         private LinearLayout _simPanel, _cornerRow, _editRow;
+        private LegendView _legend;
+        private Button _legendButton;
+        private static bool _legendOpen; // kept across screen rebuilds (language or colour change)
         private Button _editBoundary, _editSave, _editUndo;
         private BoundaryEditor _editor;
         private string _editFieldId;
@@ -706,6 +709,9 @@ namespace AgOpenGPS.Droid
             _editor = ed;
             _editFieldId = field.Id;
             _editTarget = target;
+            // A headland line or an obstacle stays inside the field: corners stick to its edge.
+            if (target != TargetBoundary && field.HasBoundary)
+                ed.Limit = field.Boundary.Select(p => ed.Plane.ToLocal(p.Latitude, p.Longitude)).ToList();
             _view.Editor = ed;
             _view.LookAt(lat, lon, meters);
             ShowPanel(PanelTab.Field);
@@ -1128,6 +1134,7 @@ namespace AgOpenGPS.Droid
             _view.ShowCoverage = coverageOn && AppState.Settings.ShowCoverage;
             _view.Markers = AppState.Markers.For(g.ActiveField?.Id);
             _view.Show(g);
+            RenderLegend(g);
 
             _implementButton.Text = ImplementDialogs.Short(AppState.Implements.Active) + "  ▾";
             _work.Visibility = coverageOn ? ViewStates.Visible : ViewStates.Gone;
@@ -1289,6 +1296,29 @@ namespace AgOpenGPS.Droid
         }
 
         /// <summary>The planter lights: one per row, grey with a dash while there is no recent message.</summary>
+        private void ShowLegend(bool open)
+        {
+            _legendOpen = open;
+            _legend.Visibility = open ? ViewStates.Visible : ViewStates.Gone;
+            _legendButton.SetBackgroundColor(Color.ParseColor(open ? "#1565C0" : "#E0E0E0"));
+            _legendButton.SetTextColor(open ? Color.White : Color.ParseColor("#212121"));
+        }
+
+        /// <summary>The legend lists what is on the map now; above the simulator bar while it shows.</summary>
+        private void RenderLegend(GuidanceSnapshot g)
+        {
+            if (_legend.Visibility != (_legendOpen ? ViewStates.Visible : ViewStates.Gone)) ShowLegend(_legendOpen);
+            if (!_legendOpen) return;
+            _legend.Show(LegendView.From(g, _view.Markers?.Count ?? 0, _editor != null));
+            var lp = (FrameLayout.LayoutParams)_legend.LayoutParameters;
+            int bottom = _simScroll.Visibility == ViewStates.Visible ? Dp(100) : Dp(30);
+            if (lp.BottomMargin != bottom)
+            {
+                lp.BottomMargin = bottom;
+                _legend.LayoutParameters = lp;
+            }
+        }
+
         private void RenderPlanter()
         {
             bool on = AppState.Settings.PlanterEnabled;
@@ -1485,6 +1515,7 @@ namespace AgOpenGPS.Droid
             {
                 if (!_view.ShowWholeField()) Toast_(Tr.T("Open a field with a boundary, or select a line"));
             }, 13);
+            _legendButton = MapButton(Tr.T("Legend"), () => ShowLegend(!_legendOpen), 12);
             _followButton = MapButton(Tr.T("Follow"), () => _view.Follow(), 13);
             var mp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent,
                 GravityFlags.Right | GravityFlags.CenterVertical) { RightMargin = Dp(6) };
@@ -1523,6 +1554,11 @@ namespace AgOpenGPS.Droid
             _rowLights = new RowLightsView(this) { Visibility = ViewStates.Gone };
             frame.AddView(_rowLights, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent,
                 GravityFlags.Bottom | GravityFlags.CenterHorizontal) { BottomMargin = Dp(30) });
+            // Legend: a small card at the bottom left, what the map shows now.
+            _legend = new LegendView(this) { Visibility = ViewStates.Gone };
+            _legend.Closed += () => ShowLegend(false);
+            frame.AddView(_legend, new FrameLayout.LayoutParams(Dp(260), ViewGroup.LayoutParams.WrapContent,
+                GravityFlags.Bottom | GravityFlags.Left) { LeftMargin = Dp(10), BottomMargin = Dp(30) });
             body.AddView(frame, Ui.Weight(1, ViewGroup.LayoutParams.MatchParent));
 
             // Right panel: tabs, then the chosen tab's page.

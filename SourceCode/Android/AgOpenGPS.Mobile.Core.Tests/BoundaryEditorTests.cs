@@ -114,5 +114,26 @@ namespace AgOpenGPS.Mobile.Core.Tests
             Assert.That(e.NearestCorner(new GeoPoint(50, 50), 5), Is.EqualTo(-1));
             Assert.That(e.EdgeMiddles(), Has.Count.EqualTo(3)); // still drawing: open, three edges
         }
+
+        [Test]
+        public void CornersStickToTheLimitEdge()
+        {
+            var field = new List<GeoPoint> { new GeoPoint(0, 0), new GeoPoint(0, 100), new GeoPoint(100, 100), new GeoPoint(100, 0) };
+            BoundaryEditor e = Square(80);
+            e.Limit = field;
+            e.SnapMeters = 2;
+            e.BeginMove(0);
+            e.MoveTo(0, new GeoPoint(-15, 30));            // dragged outside the field
+            GeoPoint c = e.Corners[0];
+            Assert.That(c.Northing, Is.EqualTo(BoundaryEditor.InsideMargin).Within(1e-9));
+            Assert.That(c.Easting, Is.EqualTo(30).Within(1e-9));
+            Assert.That(Geometry.Contains(field, c), Is.True);
+
+            e.MoveTo(0, new GeoPoint(1.5, 40));            // close to the edge: snaps onto it
+            Assert.That(e.Corners[0].Northing, Is.EqualTo(BoundaryEditor.InsideMargin).Within(1e-9));
+
+            e.MoveTo(0, new GeoPoint(10, 40));             // well inside: stays where it is
+            Assert.That(e.Corners[0].Northing, Is.EqualTo(10).Within(1e-9));
+        }
     }
 }

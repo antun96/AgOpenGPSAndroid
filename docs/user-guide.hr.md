@@ -45,6 +45,8 @@ Do inačice 0.14 aplikacija se zvala *AgOpenGPS*. Centriranje se instalira kao n
 
 ## Što prikazuje karta
 
+Gumb **Legenda** (među gumbima karte desno) otvara malu karticu dolje lijevo s onim što je sada na karti; **✕** ili ponovni dodir gumba je zatvara. Svi simboli:
+
 ![Značenje crta i boja na karti (noćne boje; danju su tamnije)](map-lines.hr.png)
 
 - **Zelena crta**: međa parcele.
@@ -171,7 +173,7 @@ Uvrtine moraju biti široke **cijeli broj prohoda** (prohod = širina priključk
 Na kartici **Parcela**, **Uvrtine...** postavlja uvrtine otvorene parcele:
 
 - **Širina po stranama**: svaka strana parcele (npr. *Sjeverna strana, 210 m*) dobiva svoju širinu: široko na krajevima gdje okrećete, usko ili 0 uz duge strane.
-- **Uredi crtu uvrtina na karti**: povucite njezine kutove do mjesta gdje uvrtine trebaju završiti.
+- **Uredi crtu uvrtina na karti**: povucite njezine kutove do mjesta gdje uvrtine trebaju završiti. Kut povučen blizu ruba parcele ili preko njega prilijepi se uz rub (na tom mjestu nema uvrtina); ne može izaći iz parcele.
 - **Natrag na istu širinu svuda** uklanja vlastitu crtu parcele i ponovno koristi širinu iz Postavki.
 
 Prepreke zadržavaju pojas uvrtina širine iz Postavki. Vlastita crta parcele uklanja se kad nova međa više ne stane oko nje.

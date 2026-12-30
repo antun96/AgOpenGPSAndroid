@@ -759,6 +759,25 @@ namespace AgOpenGPS.Droid
             ["No ISOXML task data (TASKDATA.XML) in the zip file"] = "U zip datoteci nema ISOXML podataka (TASKDATA.XML)",
             ["The fields are in separate files: import the whole TASKDATA folder as a zip file"] = "Parcele su u zasebnim datotekama: uvezite cijelu mapu TASKDATA kao zip datoteku",
             ["No fields with a boundary in this ISOXML file"] = "U ovoj ISOXML datoteci nema parcela s međom",
+            // Map legend
+            ["Legend"] = "Legenda",
+            ["On the map now"] = "Sada na karti",
+            ["All symbols: Help → What the map shows"] = "Svi simboli: Pomoć → Što prikazuje karta",
+            ["Field boundary"] = "Međa parcele",
+            ["Headland line"] = "Crta uvrtina",
+            ["Obstacle"] = "Prepreka",
+            ["Your A-B line"] = "Vaša A-B linija",
+            ["Pass you are driving"] = "Prohod koji vozite",
+            ["Other passes"] = "Ostali prohodi",
+            ["Tramline (wheel tracks)"] = "Tehnološki trag (tragovi kotača)",
+            ["Worked"] = "Obrađeno",
+            ["Worked twice"] = "Obrađeno dvaput",
+            ["Tractor"] = "Traktor",
+            ["Steering goal point"] = "Ciljna točka upravljanja",
+            ["Boundary being recorded"] = "Međa koja se snima",
+            ["Line being recorded"] = "Linija koja se snima",
+            ["Corner to drag (+ adds one)"] = "Kut za povlačenje (+ dodaje novi)",
+            ["Nothing on the map yet"] = "Na karti još nema ničega",
 };
     }
 }
