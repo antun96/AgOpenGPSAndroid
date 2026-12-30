@@ -789,6 +789,7 @@ namespace AgOpenGPS.Droid
                 int index = _sections.Count;
                 Button b = Ui.Button(this, name, () => ShowSection(index), 52);
                 b.Gravity = GravityFlags.CenterVertical | GravityFlags.Start;
+                b.SetPadding(Dp(16), b.PaddingTop, Dp(10), b.PaddingBottom); // text away from the edge
                 menu.AddView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { BottomMargin = Dp(4) });
                 _sections.Add((name, pg, b));
                 return pg;

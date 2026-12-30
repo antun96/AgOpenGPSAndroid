@@ -66,6 +66,7 @@ namespace AgOpenGPS.Droid
                 int index = i;
                 Button b = Ui.Button(this, i == 0 ? (language == "hr" ? "Početak" : "Start") : _chapters[i].Title, () => ShowChapter(index), 48);
                 b.Gravity = GravityFlags.CenterVertical | GravityFlags.Start;
+                b.SetPadding(Ui.Dp(this, 16), b.PaddingTop, Ui.Dp(this, 10), b.PaddingBottom); // text away from the edge
                 b.SetTextSize(ComplexUnitType.Sp, 15);
                 _menu.AddView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { BottomMargin = Ui.Dp(this, 4) });
             }
