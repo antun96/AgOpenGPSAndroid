@@ -57,7 +57,7 @@ The **Legend** button (in the map buttons on the right) opens a small card at th
 - **Thin grey lines**: the other passes, one implement width apart.
 - **Two thin orange lines**: a tramline, the sprayer's wheel tracks.
 - **Green area**: worked ground. **Red**: worked twice (overlap).
-- **White arrow**: the tractor. The **white dot** ahead of it is where the lightbar steers you.
+- **White arrow**: the tractor (**Settings → Vehicle → Vehicle picture** offers others: a tractor from above, a tractor with its implement at true width, a navigation chevron, a dot, a classic small red tractor). The **white dot** ahead of it is where the lightbar steers you.
 - **Round pins with a letter**: field markers (stone, wet spot, pole...). Tap one to see or change it.
 - While recording: the boundary being driven is **light blue** (corners as light blue dots); a line being driven is **red-orange** from A.
 - While editing a boundary on the map: **yellow** corners to drag and **+** in the middle of each edge.

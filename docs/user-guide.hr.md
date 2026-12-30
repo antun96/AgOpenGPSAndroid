@@ -57,7 +57,7 @@ Gumb **Legenda** (među gumbima karte desno) otvara malu karticu dolje lijevo s 
 - **Tanke sive crte**: ostali prohodi, jednu širinu priključka jedan od drugoga.
 - **Dvije tanke narančaste crte**: tehnološki trag, tragovi kotača prskalice.
 - **Zelena površina**: obrađeno. **Crvena**: obrađeno dvaput (preklop).
-- **Bijela strelica**: traktor. **Bijela točka** ispred nje je mjesto kamo vas svjetlosna traka usmjerava.
+- **Bijela strelica**: traktor (**Postavke → Vozilo → Slika vozila na karti** nudi i druge: traktor odozgo, traktor s priključkom u stvarnoj širini, navigacijsku oznaku, točku, klasični mali crveni traktor). **Bijela točka** ispred nje je mjesto kamo vas svjetlosna traka usmjerava.
 - **Okrugle oznake sa slovom**: oznake na parceli (kamen, mokro mjesto, stup...). Dodirnite oznaku da je vidite ili promijenite.
 - Tijekom snimanja: međa koja se vozi je **svijetloplava** (kutovi kao svijetloplave točke); linija koja se vozi je **crvenonarančasta** od A.
 - Tijekom uređivanja međe na karti: **žuti** kutovi za povlačenje i **+** na sredini svake stranice.

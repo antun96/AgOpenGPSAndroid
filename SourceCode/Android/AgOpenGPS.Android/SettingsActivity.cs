@@ -37,7 +37,7 @@ namespace AgOpenGPS.Droid
         private bool _refreshing;
 
         private Spinner _devices;
-        private Spinner _language, _colours;
+        private Spinner _language, _colours, _vehiclePicture;
         private CheckBox _beeps, _autoBackup;
         private EditText _beepQuiet;
         private TextView _autoBackupStatus;
@@ -120,6 +120,7 @@ namespace AgOpenGPS.Droid
             s.AutoHeadland = _autoHeadland.Checked;
             s.DayColours = _colours.SelectedItemPosition == 1;
             s.AutoColours = _colours.SelectedItemPosition == 2;
+            s.VehiclePicture = VehicleDrawer.All[Math.Max(0, _vehiclePicture.SelectedItemPosition)].ToString();
             s.GuidanceBeeps = _beeps.Checked;
             s.BeepQuietCm = _beepQuiet.Text.Trim();
             s.AutoBackupEnabled = _autoBackup.Checked && !string.IsNullOrEmpty(s.AutoBackupFolder);
@@ -661,6 +662,16 @@ namespace AgOpenGPS.Droid
             ShowImplements();
 
             page = Section(Tr.T("Vehicle"));
+            page.AddView(Ui.Heading(this, Tr.T("Vehicle picture on the map")));
+            _vehiclePicture = new Spinner(this);
+            var picAdapter = new ArrayAdapter<string>(this, global::Android.Resource.Layout.SimpleSpinnerItem,
+                VehicleDrawer.All.Select(p => Tr.T(VehicleDrawer.Name(p))).ToList());
+            picAdapter.SetDropDownViewResource(global::Android.Resource.Layout.SimpleSpinnerDropDownItem);
+            _vehiclePicture.Adapter = picAdapter;
+            _vehiclePicture.SetSelection(Math.Max(0, Array.IndexOf(VehicleDrawer.All, VehicleDrawer.Parse(AppState.Settings.VehiclePicture))), false);
+            page.AddView(_vehiclePicture);
+            page.AddView(Ui.Hint(this, Tr.T("\"Tractor and implement\" draws the implement at its real width and place, from the implement settings.")));
+            page.AddView(Ui.Heading(this, Tr.T("Antenna")));
             page.AddView(Ui.Hint(this, Tr.T("Metres. Measure from the middle of the rear axle. Left / behind = negative.")));
             InputTypes signed = InputTypes.ClassNumber | InputTypes.NumberFlagDecimal | InputTypes.NumberFlagSigned;
             _antHeight = Ui.Field(this, page, Tr.T("Antenna height above ground (corrects tilt on slopes; needs roll from the receiver)"), signed);

@@ -1172,6 +1172,10 @@ namespace AgOpenGPS.Droid
             bool coverageOn = AppState.Settings.RecordCoverage;
             _view.ShowCoverage = coverageOn && AppState.Settings.ShowCoverage;
             _view.Markers = AppState.Markers.For(g.ActiveField?.Id);
+            _view.Picture = VehicleDrawer.Parse(AppState.Settings.VehiclePicture);
+            _view.ToolWidth = AppState.Settings.ToolWidthMeters;
+            _view.ToolBehind = AppSettings.ParseSigned(AppState.Settings.ToolBehind, 0);
+            _view.ToolRight = AppSettings.ParseSigned(AppState.Settings.ToolRight, 0);
             _view.Show(g);
             RenderLegend(g);
 

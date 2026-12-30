@@ -31,6 +31,7 @@ namespace AgOpenGPS.Droid
             Language = Str("ui.language", Tr.System);
             DayColours = Bool("ui.dayColours", false);
             AutoColours = Bool("ui.autoColours", false);
+            VehiclePicture = Str("vehicle.picture", "Arrow");
             GuidanceBeeps = Bool("beeps.on", false);
             BeepQuietCm = Str("beeps.quiet", "10");
             AutoBackupEnabled = Bool("backup.auto", false);
@@ -78,6 +79,8 @@ namespace AgOpenGPS.Droid
         public bool DayColours;
         /// <summary>Day or night colours by themselves, from sunrise and sunset at the tractor.</summary>
         public bool AutoColours;
+        /// <summary>How the vehicle is drawn on the map: a <see cref="Droid.VehiclePicture"/> name.</summary>
+        public string VehiclePicture;
         /// <summary>Steering beeps (high = steer right, low = steer left), quiet within BeepQuietCm of the line.</summary>
         public bool GuidanceBeeps;
         public string BeepQuietCm;
@@ -278,6 +281,7 @@ namespace AgOpenGPS.Droid
                 .PutString("ui.language", Language)
                 .PutBoolean("ui.dayColours", DayColours)
                 .PutBoolean("ui.autoColours", AutoColours)
+                .PutString("vehicle.picture", VehiclePicture ?? "Arrow")
                 .PutBoolean("beeps.on", GuidanceBeeps)
                 .PutString("beeps.quiet", BeepQuietCm ?? "10")
                 .PutBoolean("backup.auto", AutoBackupEnabled)

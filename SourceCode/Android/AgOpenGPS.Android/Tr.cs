@@ -815,6 +815,16 @@ namespace AgOpenGPS.Droid
             ["Round the whole field"] = "Oko cijele parcele",
             ["Round and round"] = "U krug",
             ["A loop just inside the edge; the passes go round inwards"] = "Krug tik uz rub; prohodi idu u krug prema unutra",
+            // Vehicle picture
+            ["Vehicle picture on the map"] = "Slika vozila na karti",
+            ["Arrow"] = "Strelica",
+            ["Tractor (from above)"] = "Traktor (odozgo)",
+            ["Tractor and implement (true width)"] = "Traktor i priključak (stvarna širina)",
+            ["Navigation chevron"] = "Navigacijska oznaka",
+            ["Dot with heading"] = "Točka sa smjerom",
+            ["Classic small tractor (red)"] = "Klasični mali traktor (crveni)",
+            ["\"Tractor and implement\" draws the implement at its real width and place, from the implement settings."] = "\"Traktor i priključak\" crta priključak u stvarnoj širini i na stvarnom mjestu, prema postavkama priključka.",
+            ["Antenna"] = "Antena",
 };
     }
 }

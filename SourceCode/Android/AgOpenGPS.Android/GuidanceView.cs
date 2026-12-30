@@ -77,6 +77,12 @@ namespace AgOpenGPS.Droid
             return true;
         }
 
+        /// <summary>The vehicle picture, and the implement's width and place for the pictures that show it (Settings).</summary>
+        public VehiclePicture Picture { get; set; } = VehiclePicture.Arrow;
+        public double ToolWidth { get; set; } = 6;
+        public double ToolBehind { get; set; }
+        public double ToolRight { get; set; }
+
         /// <summary>Draw the worked area (Settings).</summary>
         public bool ShowCoverage { get; set; } = true;
         private readonly Dictionary<long, (int Version, Bitmap Bitmap)> _tileCache = new Dictionary<long, (int, Bitmap)>();
@@ -660,21 +666,11 @@ namespace AgOpenGPS.Droid
                     canvas.DrawCircle(gx, gy, 6 * _density, _goal);
                 }
 
-                // Vehicle: an arrow pointing the way it drives.
-                float w = 14 * _density, len = 30 * _density;
+                // The vehicle, pointing the way it drives (the picture chosen in Settings).
                 canvas.Save();
                 canvas.Translate(tx, ty);
                 canvas.Rotate((float)(vehicleHeading - heading));
-                using (var arrow = new Path())
-                {
-                    arrow.MoveTo(0, -len * 0.6f);
-                    arrow.LineTo(w, len * 0.4f);
-                    arrow.LineTo(0, len * 0.15f);
-                    arrow.LineTo(-w, len * 0.4f);
-                    arrow.Close();
-                    canvas.DrawPath(arrow, _vehicle);
-                    canvas.DrawPath(arrow, _vehicleEdge);
-                }
+                VehicleDrawer.Draw(canvas, Picture, _density, scale, ToolWidth, ToolBehind, ToolRight, _vehicle, _vehicleEdge);
                 canvas.Restore();
             }
 
