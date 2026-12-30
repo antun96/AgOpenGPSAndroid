@@ -214,7 +214,8 @@ namespace AgOpenGPS.Droid
             _status = Ui.Text(this, 15, false, "#FFFFFF");
             _status.SetPadding(Dp(12), Dp(4), Dp(12), Dp(4));
             bar.AddView(_status, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { LeftMargin = Dp(14) });
-            bar.AddView(new View(this), Ui.Weight(1));
+            // A spacer must have a fixed height: a bare View with "wrap content" takes all the height it is offered.
+            bar.AddView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
             bar.AddView(Ui.Button(this, Tr.T("Reset trip"), ResetTrip, 48));
             bar.AddView(Ui.Button(this, Tr.T("Settings"), () => StartActivity(new Intent(this, typeof(SettingsActivity))), 48),
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { LeftMargin = Dp(6) });
