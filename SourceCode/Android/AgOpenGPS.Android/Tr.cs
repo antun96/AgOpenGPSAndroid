@@ -800,7 +800,7 @@ namespace AgOpenGPS.Droid
             ["Credits"] = "Zasluge",
             ["Inspired by the AgOpenGPS project (agopengps-official/AgOpenGPS), and compatible with its modules and AgIO. The NTRIP client (AgLibrary.Ntrip) is from AgOpenGPS, by its contributors, under the Apache License 2.0."] = "Nadahnuto projektom AgOpenGPS (agopengps-official/AgOpenGPS) i kompatibilno s njegovim modulima i AgIO. NTRIP klijent (AgLibrary.Ntrip) je iz AgOpenGPS-a, djelo njegovih suradnika, pod Apache licencom 2.0.",
             ["Map imagery: {0}"] = "Satelitske snimke: {0}",
-            ["Source code: github.com/antun96/AgOpenGPSAndroid"] = "Izvorni kod: github.com/antun96/AgOpenGPSAndroid",
+            ["Source code: github.com/antun96/Centriranje"] = "Izvorni kod: github.com/antun96/Centriranje",
             ["Version {0}"] = "Inačica {0}",
             ["Licence text"] = "Tekst licence",
             // Job log export

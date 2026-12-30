@@ -32,7 +32,7 @@ namespace AgOpenGPS.Droid
             Para(Tr.T("Credits"), true);
             Para(Tr.T("Inspired by the AgOpenGPS project (agopengps-official/AgOpenGPS), and compatible with its modules and AgIO. The NTRIP client (AgLibrary.Ntrip) is from AgOpenGPS, by its contributors, under the Apache License 2.0."));
             Para(Tr.F("Map imagery: {0}", string.IsNullOrWhiteSpace(AppState.Settings.MapAttribution) ? "-" : AppState.Settings.MapAttribution));
-            Para(Tr.T("Source code: github.com/antun96/AgOpenGPSAndroid"));
+            Para(Tr.T("Source code: github.com/antun96/Centriranje"));
 
             new Sheet(a, "Centriranje", Tr.F("Version {0}", version)).Content(box)
                 .Button(Tr.T("Licence text"), () => ShowLicence(a), left: true)
