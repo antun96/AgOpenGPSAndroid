@@ -33,7 +33,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         public const double CellSize = 0.25;
         public const int TileCells = 64;
         public const double TileMeters = TileCells * CellSize;
-        private const string Magic = "AOGCOV2";
+        private const string Magic = "AOGCOV3";   // + the worked strips as shapes
+        private const string MagicV2 = "AOGCOV2"; // + sowing quality
         private const string MagicV1 = "AOGCOV1";
 
         /// <summary>How well a row was sown on a cell (planter monitor): none, OK, warning, alarm.</summary>
@@ -45,6 +46,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
         private List<List<GeoPoint>> _holes = new List<List<GeoPoint>>(); // obstacles, on this map's plane
         private long _covered, _overlap, _coveredInside;
         private long _warnCells, _alarmCells;
+        private CoverageSwaths _swaths = new CoverageSwaths();
+        private bool _swathsComplete = true; // false for maps from older files: their strips were never recorded
 
         public CoverageMap(double originLatitude, double originLongitude)
         {
@@ -187,6 +190,28 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             }
         }
 
+        /// <summary>Records the strip just worked as a shape too (for smooth drawing), with the planter rows' colours or null.</summary>
+        public void AddSwath(GeoPoint prevLeft, GeoPoint prevRight, GeoPoint left, GeoPoint right, byte[] rows)
+        {
+            lock (_lock)
+            {
+                _swaths.Add(prevLeft, prevRight, left, right, rows);
+                Dirty = true;
+            }
+        }
+
+        /// <summary>True when every worked strip is also kept as a shape (not for maps from older files).</summary>
+        public bool HasSwaths { get { lock (_lock) return _swathsComplete && _swaths.RunCount > 0; } }
+
+        /// <summary>Points kept for the shapes (for checking how big they get).</summary>
+        public int SwathPointCount { get { lock (_lock) return _swaths.PointCount; } }
+
+        /// <summary>The worked strips in an area of this map's plane, as quads; and the rows that warned or alarmed, with their colour.</summary>
+        public void SwathsInView(double minN, double maxN, double minE, double maxE, List<GeoPoint[]> worked, List<(GeoPoint[] Quad, byte Quality)> rows)
+        {
+            lock (_lock) _swaths.InView(minN, maxN, minE, maxE, worked, rows);
+        }
+
         private void Increment(int x, int y)
         {
             int tx = FloorDiv(x, TileCells), ty = FloorDiv(y, TileCells);
@@ -263,6 +288,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 _tiles.Clear();
                 _covered = _overlap = _coveredInside = 0;
                 _warnCells = _alarmCells = 0;
+                _swaths.Clear();
+                _swathsComplete = true;
                 Dirty = true;
             }
         }
@@ -292,6 +319,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                         w.Write(kv.Value.Quality != null);
                         if (kv.Value.Quality != null) w.Write(kv.Value.Quality);
                     }
+                    w.Write(_swathsComplete);
+                    _swaths.Write(w);
                 }
                 Dirty = false;
             }
@@ -307,7 +336,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 using (var r = new BinaryReader(File.OpenRead(path), Encoding.ASCII))
                 {
                     string magic = r.ReadString();
-                    bool v2 = magic == Magic;
+                    bool v3 = magic == Magic;
+                    bool v2 = v3 || magic == MagicV2;
                     if (!v2 && magic != MagicV1) return null;
                     var map = new CoverageMap(r.ReadDouble(), r.ReadDouble());
                     if (Math.Abs(r.ReadDouble() - CellSize) > 1e-9) return null;
@@ -335,6 +365,12 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                             if (b > 1) map._overlap++;
                         }
                     }
+                    if (v3)
+                    {
+                        map._swathsComplete = r.ReadBoolean();
+                        map._swaths = CoverageSwaths.Read(r);
+                    }
+                    else map._swathsComplete = n == 0; // older file: its strips were never recorded
                     return map;
                 }
             }

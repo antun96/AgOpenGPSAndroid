@@ -54,7 +54,7 @@ namespace AgOpenGPS.Droid
         private int _editTarget = TargetBoundary, _recordTarget = TargetBoundary;
         private Button _obstacles, _headlandButton;
         // Right panel in three tabs: driving (default), field set-up, line set-up.
-        private enum PanelTab { Drive, Field, Lines }
+        private enum PanelTab { Drive, Field, Lines, Planter }
         private static PanelTab _panelTab = PanelTab.Drive;
         private readonly Dictionary<PanelTab, (LinearLayout Page, Button Button)> _panelTabs = new Dictionary<PanelTab, (LinearLayout, Button)>();
         private bool _wasRecordingBoundary, _wasRecordingLine;
@@ -64,8 +64,6 @@ namespace AgOpenGPS.Droid
         private RowLightsView _rowLights;
         private PlanterStatsPanel _planterStats;
         private string _workKey;
-        private ScrollView _planterStatsBox;
-        private static bool _planterStatsOpen; // kept while the app runs
         private ScrollView _panelScroll;
         private Button _followButton, _tiltButton;
         private CompassView _compass;
@@ -1435,11 +1433,14 @@ namespace AgOpenGPS.Droid
         {
             bool on = AppState.Settings.PlanterEnabled;
             _rowLights.Visibility = on ? ViewStates.Visible : ViewStates.Gone;
-            if (!on)
+            // The Planter tab only with a planter monitor.
+            if (_panelTabs.TryGetValue(PanelTab.Planter, out var planterTab))
             {
-                _planterStatsBox.Visibility = ViewStates.Gone;
-                return;
+                ViewStates tabVis = on ? ViewStates.Visible : ViewStates.Gone;
+                if (planterTab.Button.Visibility != tabVis) planterTab.Button.Visibility = tabVis;
+                if (!on && _panelTab == PanelTab.Planter) ShowPanel(PanelTab.Drive);
             }
+            if (!on) return;
             DateTime now = DateTime.UtcNow;
             PlanterStatus last = AppState.Planter.Last;
             bool fresh = AppState.Planter.Fresh(now);
@@ -1447,7 +1448,7 @@ namespace AgOpenGPS.Droid
                 : !fresh ? Tr.T("Planter: no connection")
                 : last.Simulation ? Tr.T("Planter: simulation")
                 : last.ImplementType == 2 ? Tr.T("Seed drill") : Tr.T("Planter");
-            _rowLights.ButtonText = Tr.T(_planterStatsOpen ? "Statistics ◂" : "Statistics ▸");
+            _rowLights.ButtonText = Tr.T(_panelTab == PanelTab.Planter ? "Statistics ◂" : "Statistics ▸");
             // The planter's averages in the strip's header, and per row seeds/ha and spacing under the lights.
             PlanterSummary sum = fresh ? AppState.PlanterSummary() : null;
             if (sum != null && !double.IsNaN(sum.SeedsPerHa))
@@ -1464,8 +1465,7 @@ namespace AgOpenGPS.Droid
                 _rowLights.RowFigures = null;
             }
             _rowLights.Show(AppState.Planter.Lights(now), caption, fresh && last.Simulation);
-            _planterStatsBox.Visibility = _planterStatsOpen ? ViewStates.Visible : ViewStates.Gone;
-            if (_planterStatsOpen)
+            if (_panelTab == PanelTab.Planter)
             {
                 GuidanceSnapshot gs = AppState.Guidance.GetSnapshot();
                 _planterStats.Show(sum ?? AppState.PlanterSummary(), fresh, gs.RowAlarmSquareMeters, gs.RowWarnSquareMeters);
@@ -1698,13 +1698,8 @@ namespace AgOpenGPS.Droid
                 GravityFlags.Bottom | GravityFlags.CenterHorizontal) { BottomMargin = Dp(30) });
             // Tapping the lights opens the planting statistics at the right of the map.
             _rowLights.Clickable = true;
-            _rowLights.Click += (s, e) => { _planterStatsOpen = !_planterStatsOpen; RenderPlanter(); };
-            _planterStats = new PlanterStatsPanel(this);
-            _planterStats.Closed += () => { _planterStatsOpen = false; RenderPlanter(); };
-            _planterStatsBox = new ScrollView(this) { Visibility = ViewStates.Gone };
-            _planterStatsBox.AddView(_planterStats);
-            frame.AddView(_planterStatsBox, new FrameLayout.LayoutParams(Dp(420), ViewGroup.LayoutParams.WrapContent,
-                GravityFlags.Top | GravityFlags.Right) { TopMargin = Dp(8), RightMargin = Dp(MapButtonDp + 14), BottomMargin = Dp(8) });
+            // Tapping the lights opens the planting statistics in the side panel (its Planter tab), and back.
+            _rowLights.Click += (s, e) => { ShowPanel(_panelTab == PanelTab.Planter ? PanelTab.Drive : PanelTab.Planter); RenderPlanter(); };
             // Legend: a small card at the bottom left, what the map shows now.
             _legend = new LegendView(this) { Visibility = ViewStates.Gone };
             _legend.Closed += () => ShowLegend(false);
@@ -1728,6 +1723,8 @@ namespace AgOpenGPS.Droid
                 pages.AddView(pg);
                 Button b = Ui.Button(this, title, () => ShowPanel(tab), 44);
                 b.SetTextSize(global::Android.Util.ComplexUnitType.Sp, 15);
+                b.SetPadding(Dp(2), b.PaddingTop, Dp(2), b.PaddingBottom); // four tabs fit the narrow panel
+                b.SetSingleLine(true);
                 tabRow.AddView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { RightMargin = Dp(2) });
                 _panelTabs[tab] = (pg, b);
                 return pg;
@@ -1848,6 +1845,11 @@ namespace AgOpenGPS.Droid
             panel.AddView(_contour);
             panel.AddView(Label(Tr.T("Saved lines")));
             panel.AddView(Ui.Button(this, Tr.T("Lines..."), ShowLines, 56));
+
+            // --- Planter: the planting statistics (tab shown only with a planter monitor).
+            panel = Page(PanelTab.Planter, Tr.T("Planter"));
+            _planterStats = new PlanterStatsPanel(this, compact: true);
+            panel.AddView(_planterStats, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(6) });
 
             _panelScroll = new ScrollView(this);
             _panelScroll.AddView(pages);

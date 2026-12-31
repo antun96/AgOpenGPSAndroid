@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Android.Content;
 using Android.Graphics;
 using Android.Views;
@@ -768,6 +769,9 @@ namespace AgOpenGPS.Droid
         }
 
         /// <summary>Satellite map tiles under everything else; tiles not loaded yet are simply left out.</summary>
+        /// <summary>At most this many satellite tiles at once (fewer than the memory keeps, see MapTileProvider).</summary>
+        internal const int MaxMapTiles = 120;
+
         private void DrawMap(Canvas canvas, GuidanceSnapshot s, GeoPoint v, double heading, float scale, float cx, float cy,
             double minN, double maxN, double minE, double maxE)
         {
@@ -780,9 +784,9 @@ namespace AgOpenGPS.Droid
             s.DrawPlane.ToWgs84(new GeoPoint(maxN, maxE), out double nLat0, out double eLon0);
             List<TileId> tiles = MapTiles.TilesFor(sLat0, wLon0, nLat0, eLon0, zoom);
             // Far ahead on a tilted map, or far zoomed out: coarser tiles, so the count stays sensible.
-            while (tiles.Count > 160 && zoom > MapTiles.MinZoom)
+            while (tiles.Count > MaxMapTiles && zoom > MapTiles.MinZoom)
                 tiles = MapTiles.TilesFor(sLat0, wLon0, nLat0, eLon0, --zoom);
-            if (tiles.Count > 160) return;
+            if (tiles.Count > MaxMapTiles) return;
 
             canvas.Save();
             canvas.Translate(cx, cy);
@@ -836,25 +840,79 @@ namespace AgOpenGPS.Droid
             List<CoverageTileInfo> tiles = map.TilesIn(minN - o.Northing, maxN - o.Northing, minE - o.Easting, maxE - o.Easting);
             if (_tileCache.Count > 600) ClearTileCache();
 
+            // Zoomed in, the worked strips are drawn as smooth shapes (the grid's 25 cm steps would
+            // show); the grid then only adds the overlap. Zoomed out, a cell is under a pixel: grid only.
+            bool shapes = false;
+            if (scale >= SwathMinScale && map.HasSwaths)
+            {
+                _swathWorked.Clear();
+                _swathRows.Clear();
+                map.SwathsInView(minN - o.Northing, maxN - o.Northing, minE - o.Easting, maxE - o.Easting, _swathWorked, _swathRows);
+                shapes = _swathWorked.Count <= MaxSwathQuads; // a very wide tilted view: the grid is quicker
+            }
+
             canvas.Save();
             canvas.Translate(cx, cy);
             canvas.Rotate((float)-heading);
+            if (shapes) DrawSwaths(canvas, ve, vn, scale);
             float size = (float)(CoverageMap.TileMeters * scale);
             foreach (CoverageTileInfo t in tiles)
             {
-                Bitmap bmp = TileBitmap(map, t);
+                Bitmap bmp = TileBitmap(map, t, overlapOnly: shapes);
                 if (bmp == null) continue;
                 float left = (float)((t.TileX * CoverageMap.TileMeters - ve) * scale);
                 float bottom = (float)(-(t.TileY * CoverageMap.TileMeters - vn) * scale);
                 // Slightly larger so neighbouring tiles leave no hairline gaps.
                 canvas.DrawBitmap(bmp, null, new RectF(left, bottom - size, left + size + 0.5f, bottom + 0.5f), _tilePaint);
             }
+            if (shapes) DrawSwathRows(canvas, ve, vn, scale);
             canvas.Restore();
         }
 
-        private Bitmap TileBitmap(CoverageMap map, CoverageTileInfo t)
+        /// <summary>From this many pixels per metre the worked area is drawn as shapes.</summary>
+        private const float SwathMinScale = 8f;
+        /// <summary>More quads than this in view (a far tilted view): the grid instead.</summary>
+        private const int MaxSwathQuads = 6000;
+        private readonly List<GeoPoint[]> _swathWorked = new List<GeoPoint[]>();
+        private readonly List<(GeoPoint[] Quad, byte Quality)> _swathRows = new List<(GeoPoint[], byte)>();
+        private readonly Path _swathPath = new Path();
+        private readonly Paint _swathWorkedPaint = new Paint(PaintFlags.AntiAlias) { Color = new Color(Worked) };
+        private readonly Paint _swathWarnPaint = new Paint(PaintFlags.AntiAlias) { Color = new Color(RowWarn) };
+        private readonly Paint _swathAlarmPaint = new Paint(PaintFlags.AntiAlias) { Color = new Color(RowAlarm) };
+
+        /// <summary>The quads joined into one shape (they all turn the same way), so overlapping strips are not darker and show no seams.</summary>
+        private void FillQuads(Canvas canvas, IEnumerable<GeoPoint[]> quads, double ve, double vn, float scale, Paint paint)
         {
-            long key = ((long)t.TileX << 32) | (uint)t.TileY;
+            _swathPath.Reset();
+            _swathPath.SetFillType(Path.FillType.Winding);
+            bool any = false;
+            foreach (GeoPoint[] q in quads)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    float x = (float)((q[i].Easting - ve) * scale), y = (float)(-(q[i].Northing - vn) * scale);
+                    if (i == 0) _swathPath.MoveTo(x, y);
+                    else _swathPath.LineTo(x, y);
+                }
+                _swathPath.Close();
+                any = true;
+            }
+            if (any) canvas.DrawPath(_swathPath, paint);
+        }
+
+        private void DrawSwaths(Canvas canvas, double ve, double vn, float scale) =>
+            FillQuads(canvas, _swathWorked, ve, vn, scale, _swathWorkedPaint);
+
+        private void DrawSwathRows(Canvas canvas, double ve, double vn, float scale)
+        {
+            if (_swathRows.Count == 0) return;
+            FillQuads(canvas, _swathRows.Where(r => r.Quality == CoverageMap.QualityWarn).Select(r => r.Quad), ve, vn, scale, _swathWarnPaint);
+            FillQuads(canvas, _swathRows.Where(r => r.Quality == CoverageMap.QualityAlarm).Select(r => r.Quad), ve, vn, scale, _swathAlarmPaint);
+        }
+
+        private Bitmap TileBitmap(CoverageMap map, CoverageTileInfo t, bool overlapOnly = false)
+        {
+            long key = (((long)t.TileX << 32) | (uint)t.TileY) ^ (overlapOnly ? 0x4000_0000_0000_0000L : 0);
             if (_tileCache.TryGetValue(key, out var cached) && cached.Version == t.Version) return cached.Bitmap;
 
             byte[] counts = map.CopyTile(t.TileX, t.TileY);
@@ -867,7 +925,8 @@ namespace AgOpenGPS.Droid
                 {
                     byte c = counts[row * n + col];
                     byte q = quality == null ? (byte)0 : quality[row * n + col];
-                    pixels[(n - 1 - row) * n + col] = q == CoverageMap.QualityAlarm ? RowAlarm : q == CoverageMap.QualityWarn ? RowWarn
+                    pixels[(n - 1 - row) * n + col] = overlapOnly ? (c > 1 ? Twice : 0)
+                        : q == CoverageMap.QualityAlarm ? RowAlarm : q == CoverageMap.QualityWarn ? RowWarn
                         : c == 0 ? 0 : c == 1 ? Worked : Twice;
                 }
             Bitmap bmp = Bitmap.CreateBitmap(pixels, n, n, Bitmap.Config.Argb8888);

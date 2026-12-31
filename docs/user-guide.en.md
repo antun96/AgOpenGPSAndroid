@@ -317,7 +317,7 @@ Tick **Settings → Planter monitor → Work follows the planter**: Work switche
 
 ### Planting statistics
 
-Tap the row lights (or **Statistics ▸**): a card opens at the right of the map, the map stays visible. ✕ closes it.
+Tap the row lights (or **Statistics ▸**): the **Planter** tab opens in the side panel, next to Drive, Field and Lines, so the map and the lightbar stay free. Tap the lights again (or the **Drive** tab) to go back. The Planter tab is there only with the planter monitor on.
 
 - **Seeds/ha**: the average of all rows, and the target if you set one.
 - **Singulation**: the share of seeds placed one by one (100 % minus misses and doubles).

@@ -65,8 +65,12 @@ namespace AgOpenGPS.Droid
 
         public event Action Closed;
 
-        public PlanterStatsPanel(Context c) : base(c)
+        private readonly bool _compact;
+
+        /// <param name="compact">In the narrow side panel: smaller text, no ✕ (it is a tab there).</param>
+        public PlanterStatsPanel(Context c, bool compact = false) : base(c)
         {
+            _compact = compact;
             Orientation = Orientation.Vertical;
             var bg = new GradientDrawable();
             bg.SetColor(Color.White);
@@ -77,20 +81,25 @@ namespace AgOpenGPS.Droid
 
             var header = new LinearLayout(c) { Orientation = Orientation.Horizontal };
             header.SetGravity(GravityFlags.CenterVertical);
-            TextView title = Ui.Text(c, 19, true);
+            TextView title = Ui.Text(c, compact ? 17 : 19, true);
             title.Text = Tr.T("Planting statistics");
             header.AddView(title, Ui.Weight(1));
-            Button close = Ui.Button(c, "✕", () => Closed?.Invoke(), 40);
-            header.AddView(close, new LayoutParams(Ui.Dp(c, 48), Ui.Dp(c, 44)));
+            if (!compact)
+            {
+                Button close = Ui.Button(c, "✕", () => Closed?.Invoke(), 40);
+                header.AddView(close, new LayoutParams(Ui.Dp(c, 48), Ui.Dp(c, 44)));
+            }
             AddView(header);
+            if (compact) SetPadding(Ui.Dp(c, 10), Ui.Dp(c, 8), Ui.Dp(c, 10), Ui.Dp(c, 10));
 
             var grid1 = new LinearLayout(c) { Orientation = Orientation.Horizontal };
             var grid2 = new LinearLayout(c) { Orientation = Orientation.Horizontal };
             LayoutParams Cell(bool left) => new LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { RightMargin = left ? Ui.Dp(c, 8) : 0, TopMargin = Ui.Dp(c, 8) };
-            grid1.AddView(PlanterFormat.Tile(c, out _pop, out _popCap, 22, "#ECEFF1"), Cell(true));
-            grid1.AddView(PlanterFormat.Tile(c, out _sing, out _singCap, 22, "#ECEFF1"), Cell(false));
-            grid2.AddView(PlanterFormat.Tile(c, out _area, out _areaCap, 22, "#ECEFF1"), Cell(true));
-            grid2.AddView(PlanterFormat.Tile(c, out _rate, out _rateCap, 22, "#ECEFF1"), Cell(false));
+            float big = compact ? 19 : 22;
+            grid1.AddView(PlanterFormat.Tile(c, out _pop, out _popCap, big, "#ECEFF1"), Cell(true));
+            grid1.AddView(PlanterFormat.Tile(c, out _sing, out _singCap, big, "#ECEFF1"), Cell(false));
+            grid2.AddView(PlanterFormat.Tile(c, out _area, out _areaCap, big, "#ECEFF1"), Cell(true));
+            grid2.AddView(PlanterFormat.Tile(c, out _rate, out _rateCap, big, "#ECEFF1"), Cell(false));
             AddView(grid1);
             AddView(grid2);
 
@@ -114,7 +123,9 @@ namespace AgOpenGPS.Droid
             var cells = new TextView[5];
             for (int i = 0; i < 5; i++)
             {
-                TextView t = Ui.Text(Context, header ? 12 : 15, false, header ? "#546E7A" : "#212121");
+                TextView t = Ui.Text(Context, header ? (_compact ? 11 : 12) : (_compact ? 13 : 15), false, header ? "#546E7A" : "#212121");
+                t.SetSingleLine(true);
+                t.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End;
                 t.Gravity = i == 0 ? GravityFlags.Start : GravityFlags.End;
                 line.AddView(t, new LayoutParams(0, ViewGroup.LayoutParams.WrapContent, weights[i]));
                 cells[i] = t;

@@ -317,7 +317,7 @@ Označite **Postavke → Nadzor sijačice → Rad prati sijačicu**: Rad se uklj
 
 ### Statistika sjetve
 
-Dodirnite svjetla redova (ili **Statistika ▸**): desno od karte otvara se kartica, karta ostaje vidljiva. ✕ je zatvara.
+Dodirnite svjetla redova (ili **Statistika ▸**): u bočnoj ploči otvara se kartica **Sijačica**, uz Vožnja, Parcela i Linije, pa karta i svjetlosna traka ostaju slobodne. Ponovni dodir svjetala (ili kartica **Vožnja**) vraća natrag. Kartica Sijačica postoji samo kad je nadzor sijačice uključen.
 
 - **Zrna/ha**: prosjek svih redova, i cilj ako ste ga postavili.
 - **Pojedinačno posijano**: udio zrna posijanih jedno po jedno (100 % manje prazna i dvostruka mjesta).

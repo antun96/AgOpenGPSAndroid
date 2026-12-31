@@ -553,10 +553,11 @@ namespace AgOpenGPS.Mobile.Core.Guidance
             new GeoPoint(a.Northing + (b.Northing - a.Northing) * t, a.Easting + (b.Easting - a.Easting) * t);
 
         /// <summary>Paints the planter rows' colours over the strip just worked: the implement width split evenly into the rows.</summary>
-        private void PaintRowQuality(GeoPoint prevLeft, GeoPoint prevRight, GeoPoint left, GeoPoint right, DateTime utc)
+        /// <returns>The row colours painted, or null when there were none (no recent planter message).</returns>
+        private byte[] PaintRowQuality(GeoPoint prevLeft, GeoPoint prevRight, GeoPoint left, GeoPoint right, DateTime utc)
         {
             byte[] rows = _rowQuality;
-            if (rows == null || (utc - _rowQualityUtc).TotalSeconds > RowQualityMaxAgeSeconds) return;
+            if (rows == null || (utc - _rowQualityUtc).TotalSeconds > RowQualityMaxAgeSeconds) return null;
             int n = rows.Length;
             for (int i = 0; i < n; i++)
             {
@@ -564,6 +565,7 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 double t0 = (double)i / n, t1 = (double)(i + 1) / n;
                 _coverage.PaintQuality(Lerp(prevLeft, prevRight, t0), Lerp(prevLeft, prevRight, t1), Lerp(left, right, t1), Lerp(left, right, t0), rows[i]);
             }
+            return rows;
         }
 
         private void PaintCoverage(GnssFix fix)
@@ -589,7 +591,8 @@ namespace AgOpenGPS.Mobile.Core.Guidance
                 if (step <= MaxPaintStepMeters)
                 {
                     _coverage.PaintQuad(_prevLeft.Value, _prevRight.Value, right, left);
-                    PaintRowQuality(_prevLeft.Value, _prevRight.Value, left, right, DateTime.UtcNow);
+                    byte[] rows = PaintRowQuality(_prevLeft.Value, _prevRight.Value, left, right, DateTime.UtcNow);
+                    _coverage.AddSwath(_prevLeft.Value, _prevRight.Value, left, right, rows);
                 }
             }
             _prevCentre = c;

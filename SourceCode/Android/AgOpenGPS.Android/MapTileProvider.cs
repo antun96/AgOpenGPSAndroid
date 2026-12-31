@@ -16,7 +16,10 @@ namespace AgOpenGPS.Droid
     /// </summary>
     public sealed class MapTileProvider
     {
-        private const int MemoryTiles = 96;           // about 12 MB as RGB565
+        // More than the map ever draws at once (GuidanceView.MaxMapTiles) plus their coarser
+        // stand-ins: with fewer, a wide tilted view threw out tiles it still needed, reloaded
+        // them, and showed the blurry stand-in meanwhile (the map flickered). About 30 MB as RGB565.
+        private const int MemoryTiles = 240;
         private const int ParallelDownloads = 4;
         private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(60);
         private static readonly HttpClient Http = CreateClient();
