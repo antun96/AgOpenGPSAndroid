@@ -345,6 +345,26 @@ namespace AgOpenGPS.Droid
         /// <summary>"Connected", "Connecting", "No connection" or "" when the planter monitor is off.</summary>
         public static string PlanterState => _planterLink?.State ?? "";
         public static PlanterInfo PlanterInfo => _planterLink?.Info;
+        /// <summary>The planter's own settings (newer SeedControl firmware), once read; else null.</summary>
+        public static PlanterSettings PlanterSettings => _planterLink?.Settings;
+        public static bool PlanterSettingsSupported => _planterLink?.SettingsSupported == true && Planter.Connected;
+        public static void RefreshPlanterSettings() => _planterLink?.RefreshSettings();
+
+        /// <summary>
+        /// Sends setting changes to the planter, in as few commands as fit; stops at the first that
+        /// fails. Returns null when all went well, else the planter's reason (English).
+        /// </summary>
+        public static async System.Threading.Tasks.Task<string> SendPlanterSettings(IEnumerable<KeyValuePair<string, double>> changes)
+        {
+            PlanterLink link = _planterLink;
+            if (link == null || !link.SettingsSupported) return "not supported";
+            foreach (string cmd in PlanterSettings.Commands(changes))
+            {
+                string reply = await link.SendCommandAsync(cmd).ConfigureAwait(false);
+                if (!PlanterSettings.ReplyOk(reply, out string why)) return why.Length > 0 ? why : "no reply";
+            }
+            return null;
+        }
 
         /// <summary>Starts or stops the planter link as the settings say (on, and a planter chosen).</summary>
         public static void ApplyPlanter()
@@ -367,10 +387,13 @@ namespace AgOpenGPS.Droid
         {
             PlanterStats st = Planter.Stats;
             double cm = ParseNumber(Settings.PlanterRowSpacingCm);
-            double fromPlanter = PlanterInfo?.RowSpacingMeters ?? double.NaN;
+            PlanterSettings ps = PlanterSettings;
+            double fromPlanter = ps != null && ps.Get("rowsp") > 0 ? ps.Get("rowsp") : PlanterInfo?.RowSpacingMeters ?? double.NaN;
             st.RowSpacingMeters = cm > 0 ? cm / 100.0 : !double.IsNaN(fromPlanter) && fromPlanter > 0 ? fromPlanter : 0.70;
+            // Target: typed in Settings, else from the planter's own seed and row spacing.
             double target = ParseNumber(Settings.PlanterTarget);
-            st.TargetSeedsPerHa = target > 0 ? target : 0;
+            double planterTarget = ps?.TargetSeedsPerHa ?? double.NaN;
+            st.TargetSeedsPerHa = target > 0 ? target : !double.IsNaN(planterTarget) ? planterTarget : 0;
             if (!_tripLoaded && _context != null)
             {
                 _tripLoaded = true;

@@ -301,6 +301,17 @@ Natpis iznad svjetala kaže što je spojeno: *Sijačica* ili *Žitna sijačica* 
 
 Kad red postane crven tijekom sjetve, oglasi se kratki zvuk i zaslon pokaže koji red. Isključuje se u **Postavke → Zvučna upozorenja**. Žitna sijačica sa sekcijama na isti način pokazuje jedno svjetlo po sekciji.
 
+### Postavke sijačice s tableta
+
+S novijim SeedControl firmwareom postavke sijačice mijenjaju se s kartice **Sijačica**:
+
+- **Mikrogranulat: UKLJ./ISKLJ.** i **Točkasto doziranje: UKLJ./ISKLJ.**: jednim dodirom.
+- **Postavke sijačice...**: razmak sjemena i razmak redova (u cm), alarm „nema sjemena”, upozorenje za prazna / dvostruka mjesta, najmanja brzina i dozator mikrogranulata (količina, točkasto doziranje, dozator svakog reda).
+- **Spremi na sijačicu** šalje samo ono što ste promijenili. Sijačica provjerava svaku vrijednost; ako je jedna izvan raspona, ništa ne mijenja i prozor kaže zašto. Spremljene vrijednosti odmah vrijede.
+- Promjene napravljene na web stranici sijačice vide se za nekoliko sekundi.
+- Ciljni broj zrna/ha u statistici računa se iz razmaka sjemena i redova sijačice (10000 ÷ (razmak sjemena × razmak redova)), osim ako ste cilj upisali u Postavkama.
+- Sa starijim firmwareom kartica to kaže; za ovo ažurirajte SeedControl.
+
 ### Podaci sijačice na karti
 
 - Traka sa svjetlima u gornjem retku pokazuje prosjeke sijačice: zrna/ha, pojedinačno posijano i površinu dionice.

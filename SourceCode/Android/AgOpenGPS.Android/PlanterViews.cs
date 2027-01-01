@@ -413,3 +413,135 @@ namespace AgOpenGPS.Droid
         }
     }
 }
+
+namespace AgOpenGPS.Droid
+{
+    /// <summary>
+    /// The planter's own settings (newer SeedControl firmware), changed from the tablet: seed and
+    /// row spacing, alarms, the micro-granule doser. Values in the planter's units are shown in cm
+    /// where that reads better. Save sends only what changed; the planter checks every value and
+    /// changes nothing when one is wrong.
+    /// </summary>
+    public static class PlanterSettingsDialog
+    {
+        public static void Show(Activity a)
+        {
+            PlanterSettings current = AppState.PlanterSettings;
+            if (!AppState.PlanterSettingsSupported || current == null)
+            {
+                Toast.MakeText(a, Tr.T(AppState.PlanterSettingsSupported ? "Reading the planter's settings, try again in a moment" : "This planter cannot be set up from the tablet: connect it, or update its SeedControl firmware"), ToastLength.Long).Show();
+                AppState.RefreshPlanterSettings();
+                return;
+            }
+            AppState.RefreshPlanterSettings(); // see changes made on the planter since
+
+            int Dp(float v) => Ui.Dp(a, v);
+            var box = new LinearLayout(a) { Orientation = Orientation.Vertical };
+            box.SetPadding(Dp(4), 0, Dp(4), Dp(4));
+            var fields = new List<(PlanterSettingDef Def, EditText Edit, CheckBox Check)>();
+            string group = null;
+            foreach (PlanterSettingDef d in PlanterSettings.All)
+            {
+                if (!current.Has(d.Key)) continue; // older firmware without this one
+                string g = d.Advanced ? "Advanced" : d.Doser ? "Micro-granule doser" : "Sowing";
+                if (g != group)
+                {
+                    group = g;
+                    box.AddView(Ui.Heading(a, Tr.T(g)));
+                }
+                double v = current.Get(d.Key);
+                if (d.OnOff)
+                {
+                    var cb = new CheckBox(a) { Text = Tr.T(d.Label), Checked = v != 0 };
+                    box.AddView(cb);
+                    fields.Add((d, null, cb));
+                    continue;
+                }
+                var line = new LinearLayout(a) { Orientation = Orientation.Horizontal };
+                line.SetGravity(GravityFlags.CenterVertical);
+                TextView label = Ui.Text(a, 15);
+                label.Text = Tr.T(d.Label);
+                line.AddView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+                var edit = new EditText(a)
+                {
+                    Text = PlanterSettings.ToShown(d, v),
+                    InputType = global::Android.Text.InputTypes.ClassNumber | global::Android.Text.InputTypes.NumberFlagDecimal
+                        | (d.Min < 0 ? global::Android.Text.InputTypes.NumberFlagSigned : 0),
+                    Gravity = GravityFlags.End,
+                };
+                edit.SetSingleLine(true);
+                line.AddView(edit, new LinearLayout.LayoutParams(Dp(90), ViewGroup.LayoutParams.WrapContent));
+                TextView unit = Ui.Text(a, 14, false, "#546E7A");
+                unit.Text = " " + d.Unit;
+                line.AddView(unit, new LinearLayout.LayoutParams(Dp(52), ViewGroup.LayoutParams.WrapContent));
+                box.AddView(line);
+                TextView range = Ui.Text(a, 12, false, "#78909C");
+                range.Text = PlanterSettings.RangeText(d);
+                range.Gravity = GravityFlags.End;
+                box.AddView(range);
+                fields.Add((d, edit, null));
+            }
+            TextView status = Ui.Text(a, 14, true, "#B71C1C");
+            status.SetPadding(0, Dp(8), 0, 0);
+            box.AddView(status);
+
+            var scroll = new ScrollView(a);
+            scroll.AddView(box);
+            var sheet = new Sheet(a, Tr.T("Planter settings"), Tr.T("Saved on the planter and used at once. The planter checks every value: if one is wrong, nothing changes."));
+            sheet.Wide().Content(scroll);
+            sheet.Button(Tr.T("Cancel"), () => { }, Sheet.Kind.Quiet);
+            sheet.Button(Tr.T("Save on the planter"), () =>
+            {
+                var changes = new List<KeyValuePair<string, double>>();
+                foreach (var (d, edit, check) in fields)
+                {
+                    double before = current.Get(d.Key), now;
+                    if (check != null) now = check.Checked ? 1 : 0;
+                    else
+                    {
+                        double? parsed = PlanterSettings.FromShown(d, edit.Text, out string error);
+                        if (parsed == null)
+                        {
+                            status.Text = Tr.F("{0}: {1}", Tr.T(d.Label), Tr.F("use {0}", PlanterSettings.RangeText(d)));
+                            edit.RequestFocus();
+                            return;
+                        }
+                        now = parsed.Value;
+                    }
+                    if (Math.Abs(now - before) > d.Step / 2) changes.Add(new KeyValuePair<string, double>(d.Key, now));
+                }
+                if (changes.Count == 0) { sheet.Close(); return; }
+                status.SetTextColor(Color.ParseColor("#546E7A"));
+                status.Text = Tr.T("Sending to the planter...");
+                System.Threading.Tasks.Task.Run(async () =>
+                {
+                    string why = await AppState.SendPlanterSettings(changes);
+                    a.RunOnUiThread(() =>
+                    {
+                        if (why == null)
+                        {
+                            Toast.MakeText(a, Tr.T("Saved on the planter"), ToastLength.Short).Show();
+                            sheet.Close();
+                        }
+                        else
+                        {
+                            status.SetTextColor(Color.ParseColor("#B71C1C"));
+                            status.Text = Tr.F("The planter did not take it: {0}", why);
+                        }
+                    });
+                });
+            }, Sheet.Kind.Primary, close: false);
+            sheet.Show();
+        }
+
+        /// <summary>Switches one on/off setting on the planter (the quick switches in the Planter tab).</summary>
+        public static void Toggle(Activity a, string key, bool on)
+        {
+            System.Threading.Tasks.Task.Run(async () =>
+            {
+                string why = await AppState.SendPlanterSettings(new[] { new KeyValuePair<string, double>(key, on ? 1 : 0) });
+                if (why != null) a.RunOnUiThread(() => Toast.MakeText(a, Tr.F("The planter did not take it: {0}", why), ToastLength.Long).Show());
+            });
+        }
+    }
+}

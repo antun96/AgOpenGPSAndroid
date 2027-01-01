@@ -301,6 +301,17 @@ The caption above the lights says what is connected: *Planter* or *Seed drill* (
 
 When a row turns red while sowing, a short sound plays and the screen says which row. Switch it off in **Settings → Sound alerts**. A seed drill with sections shows one light per section the same way.
 
+### Planter settings from the tablet
+
+With newer SeedControl firmware, the planter's own settings can be changed from the **Planter** tab:
+
+- **Micro-granules: ON/OFF** and **Spot dosing: ON/OFF**: switch with one tap.
+- **Planter settings...**: seed spacing and row spacing (in cm), the no-seed alarm distance, the misses / doubles warning, the minimum speed, and the micro-granule doser (rate, spot dosing, each row's doser).
+- **Save on the planter** sends only what you changed. The planter checks every value; if one is out of range it changes nothing and the pop-up says why. Saved values are used at once.
+- Changes made on the planter's own web page show up within a few seconds.
+- The target seeds/ha in the statistics comes from the planter's seed and row spacing (10000 ÷ (seed spacing × row spacing)), unless you typed a target in Settings.
+- With older firmware the tab says so; update SeedControl to use this.
+
 ### Planter details on the map
 
 - The strip with the lights shows the planter's averages in its top line: seeds/ha, singulation and the trip area.

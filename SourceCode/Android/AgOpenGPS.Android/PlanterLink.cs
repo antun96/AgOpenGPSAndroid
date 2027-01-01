@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using Android.Bluetooth;
 using Android.Bluetooth.LE;
 using Android.Content;
@@ -24,6 +25,11 @@ namespace AgOpenGPS.Droid
         public static readonly UUID ServiceUuid = UUID.FromString("5ec0c0de-2a91-4f3c-9b1e-6d2f0a7b3c10");
         public static readonly UUID StatusUuid = UUID.FromString("5ec0c0de-2a91-4f3c-9b1e-6d2f0a7b3c11");
         public static readonly UUID InfoUuid = UUID.FromString("5ec0c0de-2a91-4f3c-9b1e-6d2f0a7b3c12");
+        /// <summary>Newer firmware: the settings as JSON (read), and commands "key=value" (write; the reply is notified).</summary>
+        public static readonly UUID SettingsUuid = UUID.FromString("5ec0c0de-2a91-4f3c-9b1e-6d2f0a7b3c13");
+        public static readonly UUID CommandUuid = UUID.FromString("5ec0c0de-2a91-4f3c-9b1e-6d2f0a7b3c14");
+        /// <summary>No reply to a command within this time counts as a failure.</summary>
+        public const int ReplyTimeoutMs = 2000;
         private static readonly UUID ClientConfigUuid = UUID.FromString("00002902-0000-1000-8000-00805f9b34fb");
         private const int WantedMtu = 185;
         private const int RetryMs = 3000;
@@ -37,6 +43,16 @@ namespace AgOpenGPS.Droid
         private BluetoothGatt _gatt;
         private Timer _retry;
         private bool _stopped;
+        // Android runs one GATT operation at a time: the next starts when the previous one's callback came.
+        private readonly Queue<Func<BluetoothGatt, bool>> _ops = new Queue<Func<BluetoothGatt, bool>>();
+        private bool _busy;
+        private TaskCompletionSource<string> _reply;
+
+        /// <summary>The planter's settings, once read; null before, or with firmware that has none.</summary>
+        public PlanterSettings Settings { get; private set; }
+
+        /// <summary>The planter's firmware lets the app change settings (it has the Settings and Command characteristics).</summary>
+        public bool SettingsSupported { get; private set; }
 
         /// <summary>"Connecting", "Connected", "No connection" (English; translated where shown).</summary>
         public string State { get; private set; } = "Connecting";
@@ -98,6 +114,10 @@ namespace AgOpenGPS.Droid
 
         private void CloseLocked()
         {
+            _ops.Clear();
+            _busy = false;
+            _reply?.TrySetResult("error no connection");
+            _reply = null;
             try { _gatt?.Close(); } catch (Exception) { }
             _gatt = null;
         }
@@ -135,38 +155,142 @@ namespace AgOpenGPS.Droid
 
         public override void OnServicesDiscovered(BluetoothGatt gatt, GattStatus status)
         {
-            BluetoothGattCharacteristic ch = gatt.GetService(ServiceUuid)?.GetCharacteristic(StatusUuid);
+            BluetoothGattService svc = gatt.GetService(ServiceUuid);
+            BluetoothGattCharacteristic ch = svc?.GetCharacteristic(StatusUuid);
             if (status != GattStatus.Success || ch == null)
             {
                 // Not a SeedControl (or not ready): drop it and retry later.
                 gatt.Disconnect();
                 return;
             }
+            bool settings = svc.GetCharacteristic(SettingsUuid) != null && svc.GetCharacteristic(CommandUuid) != null;
+            SettingsSupported = settings;
+            if (!settings) Settings = null;
+            // Status first (the lights), then the info, then the settings with their replies.
+            Enqueue(g => Subscribe(g, StatusUuid, connects: true));
+            Enqueue(g => ReadChar(g, InfoUuid));
+            if (settings)
+            {
+                Enqueue(g => Subscribe(g, CommandUuid, connects: false));
+                Enqueue(g => ReadChar(g, SettingsUuid));
+            }
+        }
+
+        private bool Subscribe(BluetoothGatt gatt, UUID uuid, bool connects)
+        {
+            BluetoothGattCharacteristic ch = gatt.GetService(ServiceUuid)?.GetCharacteristic(uuid);
+            if (ch == null) return false;
             gatt.SetCharacteristicNotification(ch, true);
             BluetoothGattDescriptor cccd = ch.GetDescriptor(ClientConfigUuid);
-            if (cccd == null) { ReadInfo(gatt); return; }
-            var enable = new byte[] { 0x01, 0x00 };
-            if (OperatingSystem.IsAndroidVersionAtLeast(33)) gatt.WriteDescriptor(cccd, enable);
-            else
+            if (cccd == null)
             {
-#pragma warning disable CA1422 // the old way, for Android 12 and older
-                cccd.SetValue(enable);
-                gatt.WriteDescriptor(cccd);
-#pragma warning restore CA1422
+                if (connects) MarkConnected();
+                return false;
             }
+            var enable = new byte[] { 0x01, 0x00 };
+            if (OperatingSystem.IsAndroidVersionAtLeast(33)) return gatt.WriteDescriptor(cccd, enable) == 0;
+#pragma warning disable CA1422 // the old way, for Android 12 and older
+            cccd.SetValue(enable);
+            return gatt.WriteDescriptor(cccd);
+#pragma warning restore CA1422
+        }
+
+        private static bool ReadChar(BluetoothGatt gatt, UUID uuid)
+        {
+            BluetoothGattCharacteristic ch = gatt.GetService(ServiceUuid)?.GetCharacteristic(uuid);
+            return ch != null && gatt.ReadCharacteristic(ch);
+        }
+
+        private static bool WriteChar(BluetoothGatt gatt, UUID uuid, byte[] value)
+        {
+            BluetoothGattCharacteristic ch = gatt.GetService(ServiceUuid)?.GetCharacteristic(uuid);
+            if (ch == null) return false;
+            if (OperatingSystem.IsAndroidVersionAtLeast(33))
+                return gatt.WriteCharacteristic(ch, value, (int)GattWriteType.Default) == 0;
+#pragma warning disable CA1422
+            ch.WriteType = GattWriteType.Default; // with response
+            ch.SetValue(value);
+            return gatt.WriteCharacteristic(ch);
+#pragma warning restore CA1422
+        }
+
+        private void MarkConnected()
+        {
+            _monitor.SetConnected(true);
+            State = "Connected";
+        }
+
+        private void Enqueue(Func<BluetoothGatt, bool> op)
+        {
+            lock (_lock)
+            {
+                _ops.Enqueue(op);
+                if (!_busy) RunNextLocked();
+            }
+        }
+
+        /// <summary>Starts the next operation; one that cannot start is skipped.</summary>
+        private void RunNextLocked()
+        {
+            _busy = false;
+            while (_ops.Count > 0)
+            {
+                Func<BluetoothGatt, bool> op = _ops.Dequeue();
+                if (_gatt == null) { _ops.Clear(); return; }
+                bool started;
+                try { started = op(_gatt); }
+                catch (Exception) { started = false; }
+                if (started) { _busy = true; return; }
+            }
+        }
+
+        private void OpDone()
+        {
+            lock (_lock) RunNextLocked();
         }
 
         public override void OnDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, GattStatus status)
         {
-            _monitor.SetConnected(true);
-            State = "Connected";
-            ReadInfo(gatt);
+            if (StatusUuid.Equals(descriptor?.Characteristic?.Uuid)) MarkConnected();
+            OpDone();
         }
 
-        private static void ReadInfo(BluetoothGatt gatt)
+        public override void OnCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, GattStatus status)
         {
-            BluetoothGattCharacteristic info = gatt.GetService(ServiceUuid)?.GetCharacteristic(InfoUuid);
-            if (info != null) gatt.ReadCharacteristic(info);
+            if (status != GattStatus.Success && CommandUuid.Equals(characteristic.Uuid))
+                lock (_lock) { _reply?.TrySetResult("error not written"); _reply = null; }
+            OpDone();
+        }
+
+        /// <summary>Reads the planter's settings again (e.g. when the settings open, to see changes made on the planter).</summary>
+        public void RefreshSettings()
+        {
+            if (SettingsSupported) Enqueue(g => ReadChar(g, SettingsUuid));
+        }
+
+        /// <summary>
+        /// Sends one command ("seedsp=0.65;rate=25") and waits for the planter's reply ("ok ..." or
+        /// "error ..."); "error no reply" after <see cref="ReplyTimeoutMs"/>. Reads the settings and the
+        /// info again afterwards.
+        /// </summary>
+        public async Task<string> SendCommandAsync(string command)
+        {
+            if (!SettingsSupported) return "error not supported";
+            var tcs = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_lock)
+            {
+                if (_gatt == null) return "error no connection";
+                if (_reply != null) return "error busy";
+                _reply = tcs;
+            }
+            byte[] bytes = Encoding.UTF8.GetBytes(command);
+            Enqueue(g => WriteChar(g, CommandUuid, bytes));
+            Task done = await Task.WhenAny(tcs.Task, Task.Delay(ReplyTimeoutMs)).ConfigureAwait(false);
+            string reply = done == tcs.Task ? tcs.Task.Result : "error no reply";
+            lock (_lock) if (_reply == tcs) _reply = null;
+            Enqueue(g => ReadChar(g, SettingsUuid));
+            Enqueue(g => ReadChar(g, InfoUuid));
+            return reply;
         }
 
         // Android 13 and newer call the overloads with the value; older ones the ones without.
@@ -186,7 +310,14 @@ namespace AgOpenGPS.Droid
 
         private void Changed(BluetoothGattCharacteristic ch, byte[] value)
         {
-            if (value == null || !StatusUuid.Equals(ch.Uuid)) return;
+            if (value == null) return;
+            if (CommandUuid.Equals(ch.Uuid))
+            {
+                string text = Encoding.UTF8.GetString(value);
+                lock (_lock) { _reply?.TrySetResult(text); _reply = null; }
+                return;
+            }
+            if (!StatusUuid.Equals(ch.Uuid)) return;
             if (_monitor.OnStatus(value, DateTime.UtcNow))
             {
                 State = "Connected";
@@ -197,11 +328,22 @@ namespace AgOpenGPS.Droid
 
         private void Read(BluetoothGattCharacteristic ch, byte[] value, GattStatus status)
         {
-            if (status != GattStatus.Success || value == null || !InfoUuid.Equals(ch.Uuid)) return;
-            PlanterInfo info = PlanterInfo.Parse(Encoding.UTF8.GetString(value));
-            if (info == null) return;
-            Info = info;
-            if (info.Rows > 0) _monitor.ExpectedRows = info.Rows;
+            try
+            {
+                if (status != GattStatus.Success || value == null) return;
+                if (SettingsUuid.Equals(ch.Uuid))
+                {
+                    PlanterSettings st = PlanterSettings.Parse(Encoding.UTF8.GetString(value));
+                    if (st != null) Settings = st;
+                    return;
+                }
+                if (!InfoUuid.Equals(ch.Uuid)) return;
+                PlanterInfo info = PlanterInfo.Parse(Encoding.UTF8.GetString(value));
+                if (info == null) return;
+                Info = info;
+                if (info.Rows > 0) _monitor.ExpectedRows = info.Rows;
+            }
+            finally { OpDone(); }
         }
     }
 

@@ -63,6 +63,37 @@ namespace AgOpenGPS.Droid
         private HorizontalScrollView _simScroll;
         private RowLightsView _rowLights;
         private PlanterStatsPanel _planterStats;
+        private Button _planterDose, _planterSpot;
+        private TextView _planterSetHint;
+        private DateTime _planterSettingsRead;
+
+        /// <summary>Quick switch of a planter on/off setting (dosing, spot dosing).</summary>
+        private void TogglePlanter(string key)
+        {
+            PlanterSettings ps = AppState.PlanterSettings;
+            if (!AppState.PlanterSettingsSupported || ps == null || !ps.Has(key)) { PlanterSettingsDialog.Show(this); return; }
+            PlanterSettingsDialog.Toggle(this, key, ps.Get(key) == 0);
+        }
+
+        /// <summary>The quick switches show the planter's state; the dosing from its status message (live).</summary>
+        private void RenderPlanterSettings(PlanterStatus last, bool fresh)
+        {
+            PlanterSettings ps = AppState.PlanterSettings;
+            bool ok = AppState.PlanterSettingsSupported && ps != null;
+            bool dose = fresh && last != null ? last.Dosing : ok && ps.Get("dose") != 0;
+            bool spot = ok && ps.Get("spot") != 0;
+            _planterDose.Visibility = ok && ps.Has("dose") ? ViewStates.Visible : ViewStates.Gone;
+            _planterSpot.Visibility = ok && ps.Has("spot") ? ViewStates.Visible : ViewStates.Gone;
+            string doseText = dose ? Tr.T("Micro-granules: ON") : Tr.T("Micro-granules: OFF");
+            if (_planterDose.Text != doseText) _planterDose.Text = doseText;
+            _planterDose.SetBackgroundColor(Color.ParseColor(dose ? "#2E7D32" : "#9E9E9E"));
+            _planterDose.SetTextColor(Color.White);
+            string spotText = spot ? Tr.T("Spot dosing: ON") : Tr.T("Spot dosing: OFF (continuous)");
+            if (_planterSpot.Text != spotText) _planterSpot.Text = spotText;
+            _planterSetHint.Text = ok ? "" : !AppState.Planter.Connected ? Tr.T("Connect the planter to change its settings.")
+                : AppState.PlanterSettingsSupported ? Tr.T("Reading the planter's settings...")
+                : Tr.T("This planter's firmware has no settings over Bluetooth: update SeedControl.");
+        }
         private string _workKey;
         private ScrollView _panelScroll;
         private Button _followButton, _tiltButton;
@@ -1467,6 +1498,13 @@ namespace AgOpenGPS.Droid
             _rowLights.Show(AppState.Planter.Lights(now), caption, fresh && last.Simulation);
             if (_panelTab == PanelTab.Planter)
             {
+                RenderPlanterSettings(last, fresh);
+                // Changes made on the planter itself (web page, console) show up within a few seconds.
+                if ((now - _planterSettingsRead).TotalSeconds > 5)
+                {
+                    _planterSettingsRead = now;
+                    AppState.RefreshPlanterSettings();
+                }
                 GuidanceSnapshot gs = AppState.Guidance.GetSnapshot();
                 _planterStats.Show(sum ?? AppState.PlanterSummary(), fresh, gs.RowAlarmSquareMeters, gs.RowWarnSquareMeters);
             }
@@ -1527,6 +1565,7 @@ namespace AgOpenGPS.Droid
         private void ShowPanel(PanelTab tab)
         {
             _panelTab = tab;
+            if (tab == PanelTab.Planter) AppState.RefreshPlanterSettings();
             foreach (var kv in _panelTabs)
             {
                 bool on = kv.Key == tab;
@@ -1850,6 +1889,15 @@ namespace AgOpenGPS.Droid
             panel = Page(PanelTab.Planter, Tr.T("Planter"));
             _planterStats = new PlanterStatsPanel(this, compact: true);
             panel.AddView(_planterStats, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(6) });
+            // The planter's own settings (newer SeedControl firmware): quick switches and the full list.
+            panel.AddView(Label(Tr.T("Planter settings")));
+            _planterDose = Ui.Button(this, "", () => TogglePlanter("dose"), 48);
+            panel.AddView(_planterDose);
+            _planterSpot = Ui.Button(this, "", () => TogglePlanter("spot"), 48);
+            panel.AddView(_planterSpot);
+            panel.AddView(Ui.Button(this, Tr.T("Planter settings..."), () => PlanterSettingsDialog.Show(this), 48));
+            _planterSetHint = Ui.Text(this, 13, false, Palette.PanelText);
+            panel.AddView(_planterSetHint);
 
             _panelScroll = new ScrollView(this);
             _panelScroll.AddView(pages);
