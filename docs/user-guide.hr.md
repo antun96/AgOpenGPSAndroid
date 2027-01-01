@@ -13,7 +13,7 @@ Do inačice 0.14 aplikacija se zvala *AgOpenGPS*. Centriranje se instalira kao n
 ## Što vam treba
 
 - Android tablet (Android 8 ili noviji) s Bluetoothom.
-- RTK prijemnik (npr. u-blox F9P) spojen preko Bluetootha putem **ESP32** ili **Raspberry Pi** uređaja.
+- RTK prijemnik (npr. u-blox F9P) povezan preko Bluetootha putem **ESP32** ili **Raspberry Pi** uređaja.
 - Za RTK: korekcije s NTRIP poslužitelja (npr. vaše bazne stanice) i mobilni internet na tabletu.
 - Za isprobavanje bez traktora koristite **simulator**.
 
@@ -22,11 +22,11 @@ Do inačice 0.14 aplikacija se zvala *AgOpenGPS*. Centriranje se instalira kao n
 1. Uparite ESP32 ili Pi u Bluetooth postavkama Androida (**Postavke → Prijemnik → Upari...** ih otvara).
 2. Otvorite **☰ Izbornik → Postavke**. Odjeljci su popisani lijevo; dodirnite jedan da ga vidite:
    - **Jezik**: Sustav, English ili Hrvatski. **Boje**: *Noć* (tamno), *Dan* (svijetlo, za jako sunce) ili *Automatski* (dnevne boje od malo prije izlaska do malo poslije zalaska sunca, na mjestu traktora).
-   - **Prijemnik**: odaberite upareni uređaj. *Automatski se spoji* spaja se pri svakom pokretanju.
+   - **Prijemnik**: odaberite upareni uređaj. *Automatski se poveži* povezuje se pri svakom pokretanju.
    - **Priključak**: svaki priključak spremite jednom (vidi *Priključci* niže).
    - **Vozilo**: položaj antene, mjereno od sredine stražnje osovine (lijevo i iza su negativni). Ako niste sigurni, ostavite 0.
    - **NTRIP**: poslužitelj, port, mountpoint, korisnik i lozinka te označite *Šalji NTRIP korekcije*.
-3. Vratite se (**Natrag**) i pritisnite **Spoji**.
+3. Vratite se (**Natrag**) i pritisnite **Poveži**.
 
 ## Zaslon za vožnju
 
@@ -41,7 +41,8 @@ Do inačice 0.14 aplikacija se zvala *AgOpenGPS*. Centriranje se instalira kao n
 - Kartica **Linije**: **Ravna** ili **Krivulja**, **A** i **B** te spremljene **Linije...**.
 - Snimanje međe ili linije samo otvara svoju karticu; kad završi, vraćate se na **Vožnja**.
 - **☰ Izbornik** (gore desno): **Evidencija**, **Postavke**, **Pomoć** i **O aplikaciji** (inačica, slobodna licenca, zasluge).
-- **Izlaz iz aplikacije**: s **Početnim zaslonom** veza radi dalje u pozadini (uz obavijest). Povlačenjem aplikacije iz nedavnih aplikacija ili s **Odspoji** ona završava.
+- **Izlaz iz aplikacije**: s **Početnim zaslonom** veza radi dalje u pozadini (uz obavijest). Povlačenjem aplikacije iz nedavnih aplikacija ili s **Prekini vezu** ona završava.
+- **Okretanje tableta**: uspravno (portret) karta je gore, a ploča s istim karticama ispod nje; položeno (pejzaž) ploča je desno.
 
 ## Što prikazuje karta
 
@@ -100,7 +101,7 @@ AutoSteer je **skriven dok se ne otključa**: **Postavke → Općenito → Dodat
 ### Prvo pokretanje (traktor stoji, motor radi)
 
 1. Uparite **AgOpenGPS-Steer** u Bluetooth postavkama Androida i odaberite ga u **Postavke → Prijemnik**.
-2. Otključajte AutoSteer, zatim **Postavke → AutoSteer**: označite *Ugrađen je modul upravljanja (prikaži gumb AutoSteer)*. Spojite se: redak ispod pokazuje kut kotača.
+2. Otključajte AutoSteer, zatim **Postavke → AutoSteer**: označite *Ugrađen je modul upravljanja (prikaži gumb AutoSteer)*. Povežite se: redak ispod pokazuje kut kotača.
 3. Kotači ravno: **Kotači su sada ravno: postavi nulu senzora**.
 4. Okrenite kotače rukom udesno: kut mora rasti u **plus**, inače označite *Obrni senzor kuta kotača*.
 5. Na punom zakretu usporedite prikazani kut sa stvarnim; mijenjajte **Impulsa senzora po stupnju** dok se ne poklope (više impulsa = manji kut).
@@ -258,7 +259,7 @@ Ako je kraj kriv, može se pokazati kao dvije ili tri kratke strane: svakoj upi�
 
 ## Dnevnik poslova
 
-Posao počinje s **Rad: UKLJ.** na parceli i bilježi datum, početak i kraj, radno vrijeme, obrađene hektare, prijeđeni put i prosječnu brzinu. Promjena parcele ili odspajanje ga završava. **Poslovi...** (ispod statistike) prikazuje poslove: **Izvoz...** ih sprema kao **CSV** (Excel), **PDF** (za ispis, s kartom svakog posla), tragove kao **KML** ili **GeoJSON**, **JSON** (svi podaci, za druge programe) ili **ISOXML zadatke** (svaki posao kao završen zadatak na svojoj parceli, za programe za gospodarstvo: vremena, proizvodi, a doze, površina i bilješka kao komentari). **Završi posao** zatvara trenutni.
+Posao počinje s **Rad: UKLJ.** na parceli i bilježi datum, početak i kraj, radno vrijeme, obrađene hektare, prijeđeni put i prosječnu brzinu. Promjena parcele ili prekid veze ga završava. **Poslovi...** (ispod statistike) prikazuje poslove: **Izvoz...** ih sprema kao **CSV** (Excel), **PDF** (za ispis, s kartom svakog posla), tragove kao **KML** ili **GeoJSON**, **JSON** (svi podaci, za druge programe) ili **ISOXML zadatke** (svaki posao kao završen zadatak na svojoj parceli, za programe za gospodarstvo: vremena, proizvodi, a doze, površina i bilješka kao komentari). **Završi posao** zatvara trenutni.
 
 Kad posao počne, aplikacija pita **što radite** (sjetva, prskanje...): dodirnite jedno, **Drugo...** za vlastiti unos ili **Preskoči**. Dodirom posla u **Poslovi...** mijenjate **vrstu rada**, pišete **bilješku** (sjeme, količina, vrijeme, problemi) ili ga **brišete**. Vrsta rada i bilješka nalaze se u svakom izvozu.
 
@@ -277,10 +278,10 @@ Dok je Rad uključen, aplikacija snima i **trag**: kuda ste vozili, s vremenom p
 
 ## Nadzor sijačice
 
-S **SeedControl** nadzorom na sijačici, zaslon za vožnju pokazuje **jedno svjetlo po redu**, na dnu karte. Sijačica se spaja preko Bluetooth LE, uz prijemnik; oboje radi istovremeno.
+S **SeedControl** nadzorom na sijačici, zaslon za vožnju pokazuje **jedno svjetlo po redu**, na dnu karte. Sijačica se povezuje preko Bluetooth LE, uz prijemnik; oboje radi istovremeno.
 
 1. **Postavke → Nadzor sijačice**: označite *Prikaži redove sijačice*, zatim pritisnite **Pronađi sijačicu...** i dodirnite svoju sijačicu (npr. *SeedControl-1A2B*). Android prvi put traži Bluetooth dopuštenje (uređaji u blizini).
-2. Sijačica se pamti i sama se ponovno spaja, i nakon što je bila isključena.
+2. Sijačica se pamti i sama se ponovno povezuje, i nakon što je bila isključena.
 
 Svjetla, jedno po redu, brojana slijeva kako se vidi sa sjedala u vožnji naprijed: red 1 je lijevi red, kao u nadzoru sijačice.
 
@@ -297,7 +298,7 @@ Ispod žutog ili crvenog svjetla razlog:
 - *promašaji*: previše praznih mjesta u redu (gdje bi trebalo biti sjeme). Provjerite disk, vakuum (ako ga sijačica ima) i brzinu.
 - *dvostruko*: previše dvostrukih sjemenki (dvije na istom mjestu). Provjerite disk i postavku koja uklanja višak sjemenki.
 
-Natpis iznad svjetala kaže što je spojeno: *Sijačica* ili *Žitna sijačica* (tada je svako svjetlo jedna sekcija), *Sijačica: simulacija* **žutom bojom** kad sijačica izvodi vlastiti test (nema prave sjetve ni zvuka alarma; statistika je ipak broji, korisno za probu u dvorištu) ili *Sijačica: nema veze*.
+Natpis iznad svjetala kaže što je povezano: *Sijačica* ili *Žitna sijačica* (tada je svako svjetlo jedna sekcija), *Sijačica: simulacija* **žutom bojom** kad sijačica izvodi vlastiti test (nema prave sjetve ni zvuka alarma; statistika je ipak broji, korisno za probu u dvorištu) ili *Sijačica: nema veze*.
 
 Kad red postane crven tijekom sjetve, oglasi se kratki zvuk i zaslon pokaže koji red. Isključuje se u **Postavke → Zvučna upozorenja**. Žitna sijačica sa sekcijama na isti način pokazuje jedno svjetlo po sekciji.
 
@@ -391,7 +392,7 @@ Kad želite pratiti samo sijačicu, npr. na traktoru bez GPS prijemnika: **☰ I
 
 ## Kad nešto ne radi
 
-- **Nema pozicije / Bluetooth: spojeno, ali nema podataka**: prijemnik je isključen ili nije spojen na ESP32/Pi, ili se brzina prijenosa razlikuje.
+- **Nema pozicije / Bluetooth: povezano, ali nema podataka**: prijemnik je isključen ili nije spojen na ESP32/Pi, ili se brzina prijenosa razlikuje.
 - **RTK FLOAT / NEMA RTK**: nema korekcija. Provjerite internet i NTRIP postavke; gornja traka prikazuje stanje NTRIP-a.
 - **Karta ostaje prazna**: nije bilo interneta kad se područje prvi put prikazalo. Preuzmite kartu parcele preko Wi-Fi mreže.
 - **Linije su stalno pomaknute za isti iznos**: provjerite položaj antene u **Postavke → Vozilo** ili koristite **Ovdje**.

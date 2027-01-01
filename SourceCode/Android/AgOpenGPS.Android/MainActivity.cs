@@ -63,6 +63,17 @@ namespace AgOpenGPS.Droid
         private HorizontalScrollView _simScroll;
         private RowLightsView _rowLights;
         private PlanterStatsPanel _planterStats;
+        private bool _builtPortrait;
+
+        /// <summary>Taller than wide: the portrait layout.</summary>
+        private bool IsPortrait => Resources.Configuration.Orientation == global::Android.Content.Res.Orientation.Portrait;
+
+        /// <summary>Turning the tablet: build the screen again for the other layout (the state lives in AppState).</summary>
+        public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig)
+        {
+            base.OnConfigurationChanged(newConfig);
+            if (IsPortrait != _builtPortrait) Recreate();
+        }
         private Button _planterDose, _planterSpot;
         private TextView _planterSetHint;
         private DateTime _planterSettingsRead;
@@ -1638,7 +1649,9 @@ namespace AgOpenGPS.Droid
             bar.AddView(menuButton);
             root.AddView(bar);
 
-            var body = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+            // Portrait: the map on top and the panel below it (option A); landscape: the panel at the right.
+            _builtPortrait = IsPortrait;
+            var body = new LinearLayout(this) { Orientation = _builtPortrait ? Orientation.Vertical : Orientation.Horizontal };
 
             // Guidance view with the distance and edge overlay.
             var frame = new FrameLayout(this);
@@ -1744,7 +1757,8 @@ namespace AgOpenGPS.Droid
             _legend.Closed += () => ShowLegend(false);
             frame.AddView(_legend, new FrameLayout.LayoutParams(Dp(260), ViewGroup.LayoutParams.WrapContent,
                 GravityFlags.Bottom | GravityFlags.Left) { LeftMargin = Dp(10), BottomMargin = Dp(30) });
-            body.AddView(frame, Ui.Weight(1, ViewGroup.LayoutParams.MatchParent));
+            body.AddView(frame, _builtPortrait ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 0.6f)
+                : Ui.Weight(1, ViewGroup.LayoutParams.MatchParent));
 
             // Right panel: tabs, then the chosen tab's page.
             var side = new LinearLayout(this) { Orientation = Orientation.Vertical };
@@ -1792,9 +1806,22 @@ namespace AgOpenGPS.Droid
             panel.AddView(_implementButton);
             _work = Ui.Button(this, Tr.T("Work: OFF"), AppState.ToggleWorkByHand, 72);
             _work.SetTextSize(global::Android.Util.ComplexUnitType.Sp, 22);
-            panel.AddView(_work);
             _stats = Ui.Text(this, 15, false, Palette.PanelText);
-            panel.AddView(_stats);
+            if (_builtPortrait)
+            {
+                // The wide panel below the map: Work and its figures side by side.
+                var workRow = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+                workRow.SetGravity(GravityFlags.CenterVertical);
+                workRow.AddView(_work, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1.2f));
+                _stats.SetPadding(Dp(10), 0, 0, 0);
+                workRow.AddView(_stats, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+                panel.AddView(workRow);
+            }
+            else
+            {
+                panel.AddView(_work);
+                panel.AddView(_stats);
+            }
 
             // Nudge: move the active line a step left/right (as seen from the seat), snap it to here, reset.
             panel.AddView(Label(Tr.T("Nudge line")));
@@ -1803,9 +1830,23 @@ namespace AgOpenGPS.Droid
             nudge.AddView(Ui.Button(this, Tr.T("Snap"), AppState.SnapLine, 60), Ui.Weight(1.2f));
             nudge.AddView(Ui.Button(this, "▶", () => AppState.Nudge(+1), 60), Ui.Weight(1));
             panel.AddView(nudge);
-            panel.AddView(Ui.Button(this, Tr.T("Reset nudge"), AppState.ResetNudge, 44));
-            panel.AddView(Ui.Button(this, Tr.T("Jobs..."), ShowJobs, 48));
-            panel.AddView(Ui.Button(this, "📍 " + Tr.T("Mark a spot"), MarkSpot, 48));
+            Button resetNudge = Ui.Button(this, Tr.T("Reset nudge"), AppState.ResetNudge, 44);
+            Button jobs = Ui.Button(this, Tr.T("Jobs..."), ShowJobs, 48);
+            Button mark = Ui.Button(this, "📍 " + Tr.T("Mark a spot"), MarkSpot, 48);
+            if (_builtPortrait)
+            {
+                var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+                row.AddView(resetNudge, Ui.Weight(1));
+                row.AddView(jobs, Ui.Weight(1));
+                row.AddView(mark, Ui.Weight(1));
+                panel.AddView(row);
+            }
+            else
+            {
+                panel.AddView(resetNudge);
+                panel.AddView(jobs);
+                panel.AddView(mark);
+            }
             // Where you are, at a glance; tap to change it.
             _driveInfo = Ui.Text(this, 14, false, Palette.PanelLabel);
             _driveInfo.SetPadding(0, Dp(10), 0, 0);
@@ -1902,7 +1943,8 @@ namespace AgOpenGPS.Droid
             _panelScroll = new ScrollView(this);
             _panelScroll.AddView(pages);
             side.AddView(_panelScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
-            body.AddView(side, new LinearLayout.LayoutParams(Dp(260), ViewGroup.LayoutParams.MatchParent));
+            body.AddView(side, _builtPortrait ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 0.4f)
+                : new LinearLayout.LayoutParams(Dp(260), ViewGroup.LayoutParams.MatchParent));
             root.AddView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
 
             SetKind(LineKind.Straight);

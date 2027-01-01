@@ -42,6 +42,7 @@ Up to version 0.14 the app was called *AgOpenGPS*. Centriranje installs as a new
 - Recording a boundary or a line opens its tab by itself; when it is done, you are back on **Drive**.
 - **☰ Menu** (top right): **Records**, **Settings**, **Help** and **About** (version, the free licence, credits).
 - **Leaving the app**: with **Home** the connection keeps running in the background (with a notification). Swiping the app away from the recent apps, or **Disconnect**, ends it.
+- **Turning the tablet**: held upright (portrait), the map is on top and the panel with the same tabs below it; held sideways (landscape), the panel is at the right.
 
 ## What the map shows
 
