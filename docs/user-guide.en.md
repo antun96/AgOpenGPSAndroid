@@ -316,6 +316,7 @@ With newer SeedControl firmware, the planter's own settings can be changed from 
 ### Planter details on the map
 
 - The strip with the lights shows the planter's averages in its top line: seeds/ha, singulation and the trip area.
+- While the strip is shown, the map draws the tractor a little higher, so the strip sits behind it and never covers it.
 - Under each light: seeds/ha in thousands (*20.6k*) and the spacing, or the reason in orange when the row warns or alarms.
 - **The rows are painted on the map**: while Work is on, the worked strip is drawn row by row in the colour each row had. Green rows look like any worked ground; a **yellow** strip means that row warned there, a **strong red** strip that it was in alarm. Afterwards you see exactly where seed is missing. The colours are kept with the field's worked area.
 - The implement width is split evenly into the rows, so choose the planter as the implement (its real working width).

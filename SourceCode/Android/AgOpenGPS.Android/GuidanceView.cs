@@ -136,6 +136,9 @@ namespace AgOpenGPS.Droid
         private double _camLat = double.NaN, _camLon;     // free camera centre
         private double _camRotation;                      // direction shown as "up" when not heading up
         // Kept across screen rebuilds (language or colour change): the driver's chosen view.
+        /// <summary>Pixels at the bottom of the map covered by an overlay (the planter strip); the followed tractor is drawn above them. 0 for none.</summary>
+        public float BottomReserved { get; set; }
+
         private static double _tilt;                      // 0 = flat; see MapPerspective
         private static bool _rotationLocked;              // true: "up" is _camRotation also while following
         private static double _lockedRotation;
@@ -534,6 +537,13 @@ namespace AgOpenGPS.Droid
                 v = s.Vehicle.Value;
                 heading = _rotationLocked ? _lockedRotation : vehicleHeading;
                 cy = Height * (0.68f + 0.14f * tiltShare);
+                // Something lies over the bottom of the map (the planter strip): the tractor moves up
+                // so it stays above it, with room for its own picture behind the antenna.
+                if (BottomReserved > 0)
+                {
+                    float room = Math.Max(48 * _density, Height * 0.07f);
+                    cy = Math.Max(Height * 0.42f, Math.Min(cy, Height - BottomReserved - room));
+                }
             }
             else if (!_follow && !double.IsNaN(_camLat))
             {

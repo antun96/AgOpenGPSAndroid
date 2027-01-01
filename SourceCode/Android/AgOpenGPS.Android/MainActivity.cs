@@ -1475,6 +1475,9 @@ namespace AgOpenGPS.Droid
         {
             bool on = AppState.Settings.PlanterEnabled;
             _rowLights.Visibility = on ? ViewStates.Visible : ViewStates.Gone;
+            // The strip lies behind the tractor: the map draws the tractor above it.
+            var stripLp = (FrameLayout.LayoutParams)_rowLights.LayoutParameters;
+            _view.BottomReserved = on && _rowLights.Height > 0 ? _rowLights.Height + stripLp.BottomMargin + Dp(6) : 0;
             // The Planter tab only with a planter monitor.
             if (_panelTabs.TryGetValue(PanelTab.Planter, out var planterTab))
             {

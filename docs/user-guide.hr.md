@@ -316,6 +316,7 @@ S novijim SeedControl firmwareom postavke sijačice mijenjaju se s kartice **Sij
 ### Podaci sijačice na karti
 
 - Traka sa svjetlima u gornjem retku pokazuje prosjeke sijačice: zrna/ha, pojedinačno posijano i površinu dionice.
+- Dok se traka prikazuje, karta crta traktor malo više, pa je traka iza njega i nikad ga ne prekriva.
 - Ispod svakog svjetla: zrna/ha u tisućama (*20.6k*) i razmak, ili razlog narančasto kad red upozorava ili je u alarmu.
 - **Redovi se crtaju na karti**: dok je Rad uključen, obrađena traka crta se red po red u boji koju je red tada imao. Zeleni redovi izgledaju kao obično obrađeno tlo; **žuta** traka znači da je taj red ondje upozoravao, **jarko crvena** da je bio u alarmu. Poslije točno vidite gdje nedostaje sjemena. Boje se čuvaju s obrađenom površinom parcele.
 - Širina priključka dijeli se jednako na redove, zato kao priključak odaberite sijačicu (njezinu stvarnu radnu širinu).
